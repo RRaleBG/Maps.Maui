@@ -142,6 +142,7 @@ public partial class MainPage : ContentPage
         NewTripButton.IsVisible = _session?.User.Roles?.Any(role =>
             role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
             role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
+        ManageButton.IsVisible = NewTripButton.IsVisible;
         ExpensesButton.IsVisible = _session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true;
         Map.MyLocationEnabled = true;
         try
@@ -439,6 +440,12 @@ public partial class MainPage : ContentPage
     private async void OnExpensesClicked(object sender, EventArgs e)
     {
         await Navigation.PushModalAsync(new NavigationPage(new ExpensesPage(_api, _expenses)));
+    }
+
+    private async void OnManageClicked(object sender, EventArgs e)
+    {
+        var canUsers = _session?.User.Roles?.Contains("Administrator", StringComparer.OrdinalIgnoreCase) == true;
+        await Navigation.PushModalAsync(new NavigationPage(new ManagePage(_api, canUsers)));
     }
 
     private async void OnNewTripClicked(object sender, EventArgs e)
