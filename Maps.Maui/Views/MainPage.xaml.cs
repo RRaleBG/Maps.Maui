@@ -707,7 +707,7 @@ public partial class MainPage : ContentPage
 
     private void UpdateRouteProgress(Location location)
     {
-        if (_routePoints.Count < 2) return;
+        if (_routePoints.Count < 2 || location.Accuracy is > 40) return;
 
         var first = Math.Max(0, _routeProgressIndex - 2);
         var nearestIndex = _routeProgressIndex;
