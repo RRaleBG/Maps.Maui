@@ -68,7 +68,7 @@ public sealed class TruckRoutingService(
             // driver portal data cannot be loaded.
         }
 
-        truck = truck with { Hazmat = hazmat, AdrClass = adrClass };
+        truck = truck with { Hazmat = truck.Hazmat || hazmat, AdrClass = adrClass ?? truck.AdrClass };
         var request = new TruckRouteRequest(
             new GeoCoordinate(start.Latitude, start.Longitude),
             new GeoCoordinate(destination.Latitude, destination.Longitude),
@@ -175,6 +175,8 @@ public sealed class TruckRoutingService(
             if (offlineRoute is null) throw new InvalidOperationException(
                 "Online server nije dostupan, a instalirani offline region ne pokriva celu rutu. Preuzmite odgovarajući region u Offline mapama.", ex);
             var warning = "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.";
+            if (truck.Hazmat)
+                warning += $" ADR/opasni teret{(truck.AdrClass is { Length: > 0 } adr ? $" klase {adr}" : string.Empty)} nije moguće validirati offline. Ne koristite ovu rutu za prevoz opasnog tereta bez online provere.";
             if (offlineRoute.Violations.Count > 0)
             {
                 var examples = string.Join("; ", offlineRoute.Violations.Take(3)
