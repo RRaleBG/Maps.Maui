@@ -38,7 +38,7 @@ public sealed class GpsTelemetryService
         };
     }
 
-    public async Task StartFromDriverPortalAsync(CancellationToken token = default)
+    public async Task<Guid?> StartFromDriverPortalAsync(CancellationToken token = default)
     {
         try
         {
@@ -47,11 +47,13 @@ public sealed class GpsTelemetryService
             var vehicleId = trip?.VehicleId ?? portal?.Driver?.CurrentVehicleId;
             var running = trip?.Status is "Active" or "Paused";
             await SetTripAsync(vehicleId, trip?.Id, running);
+            return portal?.Driver?.Id;
         }
         catch (Exception ex)
         {
             StatusText = $"GPS telemetrija: {ex.Message}";
             StatusChanged?.Invoke(this, EventArgs.Empty);
+            return null;
         }
     }
 
