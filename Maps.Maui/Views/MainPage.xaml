@@ -153,6 +153,8 @@
                         <Button Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
                                 BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </Grid>
+                    <Button x:Name="NewTripButton" Text="Nova tura · Dispečing" Clicked="OnNewTripClicked"
+                            BackgroundColor="#10B981" TextColor="#03251C" />
                     <Button Text="Offline mapa" Clicked="OnOfflineMapClicked" BackgroundColor="#16483B"
                             TextColor="#D1FAE5" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">

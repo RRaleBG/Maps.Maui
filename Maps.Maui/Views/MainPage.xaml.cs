@@ -138,6 +138,9 @@ public partial class MainPage : ContentPage
         LoginPanel.IsVisible = false;
         AppPanel.IsVisible = true;
         WelcomeLabel.Text = _session?.User.DisplayName ?? "ProMap Cargo";
+        NewTripButton.IsVisible = _session?.User.Roles?.Any(role =>
+            role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
         Map.MyLocationEnabled = true;
         try
         {
@@ -423,6 +426,11 @@ public partial class MainPage : ContentPage
             return;
         }
         await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+    }
+
+    private async void OnNewTripClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushModalAsync(new NavigationPage(new NewTripPage(_api, _routing, _gps)));
     }
 
     private async void OnOrdersClicked(object sender, EventArgs e)

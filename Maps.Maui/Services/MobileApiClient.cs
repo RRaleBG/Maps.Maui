@@ -208,6 +208,15 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> GetOrdersAsync(CancellationToken token = default)
         => GetElementAsync("api/business/orders", token);
 
+    public Task<List<JsonElement>?> GetBusinessDriversAsync(CancellationToken token = default)
+        => GetAsync<List<JsonElement>>("api/business/drivers", token);
+
+    public Task<List<JsonElement>?> GetBusinessVehiclesAsync(CancellationToken token = default)
+        => GetAsync<List<JsonElement>>("api/business/vehicles", token);
+
+    public Task<JsonElement?> CreateTransportOrderAsync(object request, CancellationToken token = default)
+        => PostElementAsync("api/business/orders", request, token);
+
     private async Task<JsonElement?> GetElementAsync(string path, CancellationToken token)
     {
         var result = await GetAsync<JsonElement>(path, token);
