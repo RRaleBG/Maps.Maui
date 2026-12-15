@@ -300,6 +300,22 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async void OnCheckServerClicked(object sender, EventArgs e)
+    {
+        StatusLabel.Text = "Proveravam API server…";
+        try
+        {
+            _ = await _api.GetTruckBansAsync();
+            StatusLabel.Text = $"API dostupan · SignalR: {_live.State}";
+            await DisplayAlert("Veza sa serverom", $"API odgovara.\n{_endpoints.BaseUrl}\nSignalR: {_live.State}", "U redu");
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = "API server nije dostupan.";
+            await DisplayAlert("Veza sa serverom nije uspostavljena", $"{_endpoints.BaseUrl}\n\n{ex.GetType().Name}: {ex.Message}", "U redu");
+        }
+    }
+
     private void OnPanelToggleClicked(object sender, EventArgs e)
     {
         DashboardPanel.IsVisible = !DashboardPanel.IsVisible;

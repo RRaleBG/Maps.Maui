@@ -182,6 +182,8 @@
                     </Grid>
                     <Label x:Name="StatusLabel" Text="Native MapLibre · Native GPS · Bez WebView-a"
                            TextColor="#789B90" FontSize="11" />
+                    <Button Text="Proveri vezu sa serverom" Clicked="OnCheckServerClicked"
+                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </VerticalStackLayout>
                 </ScrollView>
             </Border>
