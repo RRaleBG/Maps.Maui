@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Maps.Maui.Models;
@@ -15,7 +14,6 @@ public sealed record TruckRouteResult(
 /// <summary>Online truck-aware API first; installed PMGB package is the offline fallback.</summary>
 public sealed class TruckRoutingService(
     MobileServerEndpointService endpoints,
-    MobileSessionStore sessions,
     OfflineRoutingService offline)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -39,10 +37,9 @@ public sealed class TruckRoutingService(
 
         try
         {
-            var session = await sessions.GetAsync();
-            if (session is null) throw new InvalidOperationException("Niste prijavljeni.");
+            // The server route endpoint is AllowAnonymous; route calculation must also work
+            // before login and when the access token expires.
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(150) };
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
             using var response = await http.PostAsJsonAsync(endpoints.CreateUri("api/routing/route"), request, JsonOptions, token);
             var body = await response.Content.ReadAsStringAsync(token);
             if (!response.IsSuccessStatusCode)

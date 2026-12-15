@@ -31,7 +31,7 @@ public partial class MainPage : ContentPage
         _api = new MobileApiClient(_endpoints, _sessions);
         _offline = new OfflineRoutingService(_endpoints);
         _offlineMaps = new OfflineMapService(_endpoints);
-        _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
+        _routing = new TruckRoutingService(_endpoints, _offline);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
         _gps.LocationChanged += OnLocationChanged;
