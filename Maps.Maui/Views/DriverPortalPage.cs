@@ -3,6 +3,7 @@ using Maps.Maui.Services;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Storage;
 using System.Globalization;
+using System.Text.Json;
 
 namespace Maps.Maui.Views;
 
@@ -15,6 +16,8 @@ public sealed class DriverPortalPage : ContentPage
     private readonly Action<Location>? _navigateTo;
     private readonly VerticalStackLayout _content = new() { Spacing = 12, Padding = new Thickness(14) };
     private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
+    private readonly string _cachePath = Path.Combine(FileSystem.AppDataDirectory, "driver-portal.json");
+    private static readonly JsonSerializerOptions CacheOptions = new(JsonSerializerDefaults.Web);
 
     public DriverPortalPage(MobileApiClient api, ExpenseQueueService expenses, DriverActionQueueService driverActions, Action<Location>? navigateTo = null)
     {
@@ -44,8 +47,33 @@ public sealed class DriverPortalPage : ContentPage
             _status.Text = "Učitavanje podataka vozača…";
             _content.Children.Clear();
             _content.Children.Add(_status);
-            var portal = await _api.GetDriverPortalAsync();
-            if (portal is null) throw new InvalidDataException("Server nije vratio vozački portal.");
+            DriverPortal? portal;
+            var offline = false;
+            try
+            {
+                portal = await _api.GetDriverPortalAsync();
+                if (portal is not null)
+                {
+                    await File.WriteAllTextAsync(_cachePath, JsonSerializer.Serialize(portal, CacheOptions));
+                }
+            }
+            catch (Exception)
+            {
+                portal = null;
+            }
+
+            if (portal is null)
+            {
+                try
+                {
+                    portal = File.Exists(_cachePath)
+                        ? JsonSerializer.Deserialize<DriverPortal>(await File.ReadAllTextAsync(_cachePath), CacheOptions)
+                        : null;
+                    offline = portal is not null;
+                }
+                catch (Exception ex) when (ex is IOException or JsonException) { portal = null; }
+            }
+            if (portal is null) throw new InvalidDataException("Vozački portal nije dostupan, a nema sačuvanih offline podataka.");
 
             AddSection("VOZAČ", portal.Driver?.FullName ?? "Vozački nalog");
             if (portal.Trip is { } trip)
@@ -122,7 +150,7 @@ public sealed class DriverPortalPage : ContentPage
             footer.Children.Add(incident);
             _content.Children.Add(footer);
             _content.Children.Add(MakeButton("Novi trošak / račun", async () => await AddExpenseAsync(portal)));
-            _status.Text = $"Osveženo {DateTime.Now:HH:mm}" +
+            _status.Text = (offline ? "Bez veze · sačuvani podaci · " : $"Osveženo {DateTime.Now:HH:mm}") +
                 (_expenses.PendingCount > 0 ? $" · Troškovi na čekanju: {_expenses.PendingCount}" : string.Empty) +
                 (_driverActions.PendingCount > 0 ? $" · Radnje stanica na čekanju: {_driverActions.PendingCount}" : string.Empty);
         }
@@ -342,7 +370,13 @@ public sealed class DriverPortalPage : ContentPage
 
     private async Task ShowHistoryAsync()
     {
-        await Navigation.PushModalAsync(new NavigationPage(new DriverHistoryPage(_api)));
+        try
+        {
+            var history = await _api.GetDriverHistoryAsync();
+            var rows = history is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(history.Value);
+            await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Istorija vožnji", rows)));
+        }
+        catch (Exception ex) { await DisplayAlert("Istorija", ex.Message, "Zatvori"); }
     }
 
     private async Task ReportIncidentAsync()
