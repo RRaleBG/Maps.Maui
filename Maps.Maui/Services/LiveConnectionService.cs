@@ -8,6 +8,8 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
 {
     private HubConnection? _connection;
     private readonly MobileAuthClient _auth = new(endpoints);
+    private Guid? _driverId;
+    private bool _joinCompany;
     public event EventHandler<string>? NotificationReceived;
     public HubConnectionState State => _connection?.State ?? HubConnectionState.Disconnected;
 
@@ -21,6 +23,7 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
             .WithAutomaticReconnect(new[]
                 { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
             .Build();
+        _connection.Reconnected += async _ => await JoinGroupsAsync();
 
         _connection.On<JsonElement>("userMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
         _connection.On<JsonElement>("chatMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
@@ -44,14 +47,23 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
 
     public async Task JoinDriverAsync(Guid driverId)
     {
-        if (_connection?.State == HubConnectionState.Connected)
-            await _connection.InvokeAsync("JoinDriver", driverId);
+        _driverId = driverId;
+        _joinCompany = false;
+        await JoinGroupsAsync();
     }
 
     public async Task JoinCompanyAsync()
     {
-        if (_connection?.State == HubConnectionState.Connected)
-            await _connection.InvokeAsync("JoinCompany");
+        _driverId = null;
+        _joinCompany = true;
+        await JoinGroupsAsync();
+    }
+
+    private async Task JoinGroupsAsync()
+    {
+        if (_connection?.State != HubConnectionState.Connected) return;
+        if (_joinCompany) await _connection.InvokeAsync("JoinCompany");
+        else if (_driverId is { } driverId) await _connection.InvokeAsync("JoinDriver", driverId);
     }
 
     private static string ReadMessage(JsonElement message)
@@ -68,6 +80,8 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
         if (_connection is null) return;
         var old = _connection;
         _connection = null;
+        _driverId = null;
+        _joinCompany = false;
         await old.DisposeAsync();
     }
 }
