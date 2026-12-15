@@ -42,6 +42,10 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
+        VoiceGuidanceSwitch.Toggled += (_, args) =>
+        {
+            if (!args.Value) StopSpeech();
+        };
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
         _expenses = new ExpenseQueueService(_api);
