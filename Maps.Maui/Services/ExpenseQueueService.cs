@@ -26,6 +26,7 @@ public sealed class ExpenseQueueService
 
     public async Task<bool> SubmitAsync(DriverExpenseDraft draft, CancellationToken token = default)
     {
+        draft = draft with { ClientId = draft.ClientId ?? Guid.NewGuid() };
         try
         {
             await _api.AddTripCostAsync(draft, token);
