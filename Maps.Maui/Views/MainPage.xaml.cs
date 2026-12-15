@@ -146,6 +146,7 @@ public partial class MainPage : ContentPage
             role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
         ManageButton.IsVisible = NewTripButton.IsVisible;
         ExpensesButton.IsVisible = _session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true;
+        DriverMessagesButton.IsVisible = ExpensesButton.IsVisible;
         Map.MyLocationEnabled = true;
         try
         {
@@ -437,6 +438,11 @@ public partial class MainPage : ContentPage
             return;
         }
         await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+    }
+
+    private async void OnDriverMessagesClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushModalAsync(new NavigationPage(new DriverMessagesPage(_api)));
     }
 
     private async void OnExpensesClicked(object sender, EventArgs e)
