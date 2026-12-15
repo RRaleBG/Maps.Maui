@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/Solution Items/">
-    <File Path="Maps.Maui/Directory.Packages.props" />
-  </Folder>
-  <Project Path="Maps.Maui/Maps.Maui.csproj">
-    <Deploy />
-  </Project>
-</Solution>

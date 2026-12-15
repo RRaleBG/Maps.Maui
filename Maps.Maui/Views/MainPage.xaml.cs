@@ -300,13 +300,27 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void OnSaveServerClicked(object sender, EventArgs e)
+    private void OnPanelToggleClicked(object sender, EventArgs e)
+    {
+        DashboardPanel.IsVisible = !DashboardPanel.IsVisible;
+        PanelToggleButton.Text = DashboardPanel.IsVisible ? "Sakrij panel" : "Prikaži panel";
+    }
+
+    private async void OnSaveServerClicked(object sender, EventArgs e)
     {
         try
         {
             _endpoints.BaseUrl = ServerEntry.Text ?? string.Empty;
             LoginError.IsVisible = false;
-            DisplayAlert("ProMap Cargo", "Adresa servera je sačuvana.", "U redu");
+            try
+            {
+                _ = await _api.GetTruckBansAsync();
+                await DisplayAlert("ProMap Cargo", $"Server je dostupan. API adresa: {_endpoints.BaseUrl}", "U redu");
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("Server nije dostupan", $"Adresa je sačuvana, ali API ne odgovara.\n{_endpoints.BaseUrl}\n\n{ex.Message}", "U redu");
+            }
         }
         catch (ArgumentException ex) { ShowLoginError(ex.Message); }
     }
