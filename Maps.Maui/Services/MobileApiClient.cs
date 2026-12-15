@@ -61,9 +61,6 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<DashboardSummary?> GetDashboardAsync(CancellationToken token = default)
         => GetAsync<DashboardSummary>("api/business/dashboard", token);
 
-    public Task<JsonElement?> GetDriverDashboardAsync(CancellationToken token = default)
-        => GetElementAsync("api/driver/dashboard", token);
-
     public Task<DriverPortal?> GetDriverPortalAsync(CancellationToken token = default)
         => GetAsync<DriverPortal>("api/driver/portal", token);
 

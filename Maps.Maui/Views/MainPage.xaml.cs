@@ -224,9 +224,10 @@ public partial class MainPage : ContentPage
         {
             if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
             {
-                var driverDashboard = await _api.GetDriverDashboardAsync();
-                DashboardSummaryLabel.Text = driverDashboard is null
-                    ? "Vozački pregled nije dostupan." : FormatJson(driverDashboard.Value);
+                var portal = await _api.GetDriverPortalAsync();
+                DashboardSummaryLabel.Text = portal?.Trip is { } trip
+                    ? $"Tura {trip.TripNumber} · {trip.Route ?? "Ruta nije definisana"} · {trip.Status} · Napredak {trip.RouteProgressPercent:0}%"
+                    : "Nema aktivne ture. Otvorite „Moje ture“ za pregled vozačkog portala.";
                 return;
             }
 
