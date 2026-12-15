@@ -57,6 +57,11 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
                 if (total > 0) progress?.Report((double)done / total);
             }
         }
+        if (total > 0 && new FileInfo(temp).Length != total)
+        {
+            File.Delete(temp);
+            throw new IOException("Preuzimanje PMTiles paketa nije kompletirano.");
+        }
         if (!string.IsNullOrWhiteSpace(item.Sha256))
         {
             await using var file = File.OpenRead(temp);
@@ -72,7 +77,9 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         var installed = new InstalledMapPackage(item.Id, item.DisplayName, path, new FileInfo(path).Length, DateTime.UtcNow);
         var all = (await GetInstalledAsync(token)).Where(x => !string.Equals(x.Id, item.Id, StringComparison.OrdinalIgnoreCase))
             .Append(installed).ToArray();
-        await File.WriteAllTextAsync(_manifest, JsonSerializer.Serialize(all, Options), token);
+        var manifestTemp = _manifest + ".part";
+        await File.WriteAllTextAsync(manifestTemp, JsonSerializer.Serialize(all, Options), token);
+        File.Move(manifestTemp, _manifest, true);
         progress?.Report(1);
         return installed;
     }

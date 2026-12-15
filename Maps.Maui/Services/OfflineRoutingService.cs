@@ -60,7 +60,9 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
         {
             var all = (await GetInstalledAsync(token)).Where(x => !string.Equals(x.Id, package.Id, StringComparison.OrdinalIgnoreCase))
                 .Append(installed).ToArray();
-            await File.WriteAllTextAsync(_manifestPath, JsonSerializer.Serialize(new OfflineRoutingManifest(all), JsonOptions), token);
+            var manifestTemp = _manifestPath + ".part";
+            await File.WriteAllTextAsync(manifestTemp, JsonSerializer.Serialize(new OfflineRoutingManifest(all), JsonOptions), token);
+            File.Move(manifestTemp, _manifestPath, true);
             _router = null;
             _loadedId = null;
             _placeIndex = null;
@@ -177,6 +179,11 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
                 done += read;
                 if (total > 0) progress?.Report((double)done / total);
             }
+        }
+        if (total > 0 && new FileInfo(temp).Length != total)
+        {
+            File.Delete(temp);
+            throw new IOException($"Preuzimanje nije kompletirano: {Path.GetFileName(path)}.");
         }
         if (!string.IsNullOrWhiteSpace(checksum))
         {
