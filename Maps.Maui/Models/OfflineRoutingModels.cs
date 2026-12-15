@@ -39,7 +39,14 @@ public sealed record TruckDimensionsRequest(
     [property: JsonPropertyName("widthM")] double WidthMeters,
     [property: JsonPropertyName("lengthM")] double LengthMeters,
     [property: JsonPropertyName("axleLoadT")] double AxleLoadTons = 10,
-    [property: JsonPropertyName("axles")] int Axles = 5);
+    [property: JsonPropertyName("axles")] int Axles = 5,
+    [property: JsonPropertyName("isHgv")] bool IsHgv = true,
+    [property: JsonPropertyName("commercial")] bool Commercial = true,
+    [property: JsonPropertyName("hazmat")] bool Hazmat = false,
+    [property: JsonPropertyName("goods")] string? Goods = null,
+    [property: JsonPropertyName("adrClass")] string? AdrClass = null,
+    [property: JsonPropertyName("vehicleClass")] string VehicleClass = "HeavyGoods",
+    [property: JsonPropertyName("maxSpeedKmh")] double MaxSpeedKmh = 90);
 
 public sealed record TruckRouteRequest(
     [property: JsonPropertyName("start")] GeoCoordinate Start,

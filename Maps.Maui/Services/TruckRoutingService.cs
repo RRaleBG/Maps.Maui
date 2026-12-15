@@ -55,7 +55,10 @@ public sealed class TruckRoutingService(
                     (double)profile.WidthMeters,
                     (double)profile.LengthMeters,
                     profile.AxleLoadTons is { } axle ? (double)axle : 10,
-                    profile.Axles > 0 ? profile.Axles : 5);
+                    profile.Axles > 0 ? profile.Axles : 5,
+                    profile.IsHgv, profile.Commercial, profile.Hazmat, profile.Goods,
+                    profile.AdrClass, profile.VehicleClass,
+                    profile.MaxSpeedKmh is { } maxSpeed ? (double)maxSpeed : 90);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)

@@ -47,7 +47,13 @@ public sealed record DriverTruckProfile(
     [property: JsonPropertyName("lengthMeters")] decimal LengthMeters,
     [property: JsonPropertyName("axleLoadTons")] decimal? AxleLoadTons,
     [property: JsonPropertyName("axles")] int Axles,
-    [property: JsonPropertyName("maxSpeedKmh")] decimal? MaxSpeedKmh = null);
+    [property: JsonPropertyName("maxSpeedKmh")] decimal? MaxSpeedKmh = null,
+    [property: JsonPropertyName("isHgv")] bool IsHgv = true,
+    [property: JsonPropertyName("commercial")] bool Commercial = true,
+    [property: JsonPropertyName("hazmat")] bool Hazmat = false,
+    [property: JsonPropertyName("goods")] string? Goods = null,
+    [property: JsonPropertyName("adrClass")] string? AdrClass = null,
+    [property: JsonPropertyName("vehicleClass")] string VehicleClass = "HeavyGoods");
 
 public sealed record DriverPortalStop(
     [property: JsonPropertyName("id")] Guid Id,
