@@ -200,7 +200,7 @@ public sealed class DriverPortalPage : ContentPage
             "Gorivo" => "Fuel",
             "Putarina" => "Toll",
             "Parking" => "Parking",
-            "Servis" => "Repair",
+            "Servis" => "Maintenance",
             "Ostalo" => "Other",
             _ => null
         };
@@ -225,10 +225,10 @@ public sealed class DriverPortalPage : ContentPage
             "Gotovina", "Kartica za gorivo", "Kartica firme", "Drugo");
         var payment = paymentLabel switch
         {
-            "Gotovina" => "Cash",
-            "Kartica za gorivo" => "FuelCard",
-            "Kartica firme" => "CompanyCard",
-            "Drugo" => "Other",
+            "Gotovina" => "cash",
+            "Kartica za gorivo" => "fuel-card",
+            "Kartica firme" => "company-card",
+            "Drugo" => "other",
             _ => null
         };
         if (payment is null) return;
