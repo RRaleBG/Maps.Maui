@@ -2,6 +2,7 @@ using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
 using Microsoft.Maui.Devices.Sensors;
 using System.Text.Json;
+using System.Globalization;
 using Maps.Maui.Models;
 using Maps.Maui.Services;
 using MapLibreNative.Maui.Handlers;
@@ -208,15 +209,30 @@ public partial class MainPage : ContentPage
             var current = _gps.LastLocation ?? await Geolocation.Default.GetLocationAsync(
                 new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)));
             if (current is null) throw new InvalidOperationException("GPS lokacija nije dostupna.");
-            var places = await _routing.SearchAsync(DestinationEntry.Text.Trim(), current);
-            if (places.Count == 0) throw new InvalidOperationException("Odredište nije pronađeno.");
-            var selected = places[0];
-            var destination = new Location(selected.Lat, selected.Lon);
-            var route = await _routing.CalculateAsync(current, destination);
+            GeocodeResult? selected = null;
+            Location? destination = null;
+            if (TryParseCoordinates(DestinationEntry.Text, out var coordinate))
+            {
+                destination = coordinate;
+            }
+            else
+            {
+                var places = await _routing.SearchAsync(DestinationEntry.Text.Trim(), current);
+                if (places.Count == 0)
+                    throw new InvalidOperationException("Odredište nije pronađeno. Kada ste offline, preuzmite routing paket sa .places indeksom ili unesite koordinate.");
+                var labels = places.Select(p => string.Join(" · ", new[] { p.DisplayName, p.DistanceText, p.Type }.Where(x => !string.IsNullOrWhiteSpace(x)))).ToArray();
+                var choice = places.Count == 1 ? labels[0] :
+                    await DisplayActionSheet("Izaberite odredište", "Otkaži", null, labels);
+                var index = Array.IndexOf(labels, choice);
+                if (index < 0) return;
+                selected = places[index];
+                destination = new Location(selected.Lat, selected.Lon);
+            }
+            var route = await _routing.CalculateAsync(current, destination!);
             RouteLine.Geopath.Clear();
             foreach (var point in route.Points) RouteLine.Geopath.Add(point);
             CurrentPin.Location = current;
-            DestinationPin.Location = destination;
+            DestinationPin.Location = destination!;
             _guidanceSteps = route.Maneuvers;
             _nextGuidanceIndex = 0;
             UpdateGuidance(current);
@@ -228,6 +244,19 @@ public partial class MainPage : ContentPage
         {
             await DisplayAlert("Navigacija", ex.Message, "U redu");
         }
+    }
+
+    private static bool TryParseCoordinates(string value, out Location location)
+    {
+        location = new Location(0, 0);
+        var parts = value.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length != 2 ||
+            !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) ||
+            !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) ||
+            lat is < -90 or > 90 || lon is < -180 or > 180)
+            return false;
+        location = new Location(lat, lon);
+        return true;
     }
 
     private async void OnOfflineMapsClicked(object sender, EventArgs e)

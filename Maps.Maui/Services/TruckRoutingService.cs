@@ -24,9 +24,17 @@ public sealed class TruckRoutingService(
     {
         var suffix = near is null ? "" :
             $"&lat={near.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&lon={near.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        var url = endpoints.CreateUri($"api/geocode?q={Uri.EscapeDataString(query)}&limit=8{suffix}");
-        return await http.GetFromJsonAsync<List<GeocodeResult>>(url, JsonOptions, token) ?? [];
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            var url = endpoints.CreateUri($"api/geocode?q={Uri.EscapeDataString(query)}&limit=8{suffix}");
+            var online = await http.GetFromJsonAsync<List<GeocodeResult>>(url, JsonOptions, token) ?? [];
+            if (online.Count > 0) return online;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
+
+        return await offline.SearchPlacesAsync(query,
+            near is null ? null : new GeoCoordinate(near.Latitude, near.Longitude), token);
     }
 
     public async Task<TruckRouteResult> CalculateAsync(Location start, Location destination, CancellationToken token = default)

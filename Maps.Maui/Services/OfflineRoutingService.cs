@@ -17,6 +17,8 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
     private readonly SemaphoreSlim _gate = new(1, 1);
     private OfflineRouter? _router;
     private string? _loadedId;
+    private PlaceIndex? _placeIndex;
+    private string? _loadedPlacesId;
 
     public async Task<IReadOnlyList<OfflineRoutingBundleCatalogItem>> GetCatalogAsync(CancellationToken token = default)
     {
@@ -61,10 +63,63 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
             await File.WriteAllTextAsync(_manifestPath, JsonSerializer.Serialize(new OfflineRoutingManifest(all), JsonOptions), token);
             _router = null;
             _loadedId = null;
+            _placeIndex = null;
+            _loadedPlacesId = null;
         }
         finally { _gate.Release(); }
         progress?.Report(1);
         return installed;
+    }
+
+    public async Task<IReadOnlyList<GeocodeResult>> SearchPlacesAsync(
+        string query, GeoCoordinate? near = null, CancellationToken token = default)
+    {
+        var installed = await GetInstalledAsync(token);
+        if (installed.Count == 0) return [];
+
+        var candidate = near is { } point
+            ? installed.FirstOrDefault(x => Covers(x, point, point)) ?? installed[0]
+            : installed[0];
+
+        await _gate.WaitAsync(token);
+        try
+        {
+            if (_placeIndex is null || _loadedPlacesId != candidate.Id)
+            {
+                await using var stream = new BufferedStream(File.OpenRead(candidate.PlacesPath), 1 << 18);
+                _placeIndex = await Task.Run(() => PlaceIndex.Read(stream), token);
+                _loadedPlacesId = candidate.Id;
+            }
+
+            var index = _placeIndex;
+            var matches = await Task.Run(() => index.Search(query, 8, near?.Lat, near?.Lon), token);
+            return matches.Select(match =>
+            {
+                var entry = match.Entry;
+                var display = string.IsNullOrWhiteSpace(match.DisplayContext)
+                    ? entry.Name : $"{entry.Name}, {match.DisplayContext}";
+                var distance = near is { } origin
+                    ? FormatDistance(DistanceMeters(origin.Lat, origin.Lon, entry.Lat, entry.Lon))
+                    : null;
+                return new GeocodeResult(entry.Lat, entry.Lon, display,
+                    entry.Kind.ToString().ToLowerInvariant(), distance, match.ContextIgnored);
+            }).ToArray();
+        }
+        finally { _gate.Release(); }
+    }
+
+    private static string FormatDistance(double meters)
+        => meters >= 1000 ? $"{meters / 1000:0.#} km" : $"{meters:0} m";
+
+    private static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double radius = 6371000;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return radius * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 
     public async Task<OfflineRoute?> CalculateAsync(GeoCoordinate start, GeoCoordinate destination,

@@ -7,4 +7,5 @@ public sealed record GeocodeResult(
     [property: JsonPropertyName("lon")] double Lon,
     [property: JsonPropertyName("displayName")] string DisplayName,
     [property: JsonPropertyName("type")] string? Type = null,
-    [property: JsonPropertyName("distanceText")] string? DistanceText = null);
+    [property: JsonPropertyName("distanceText")] string? DistanceText = null,
+    [property: JsonPropertyName("contextIgnored")] bool ContextIgnored = false);
