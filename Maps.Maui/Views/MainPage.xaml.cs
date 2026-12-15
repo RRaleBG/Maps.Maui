@@ -368,7 +368,7 @@ public partial class MainPage : ContentPage
             var active = _gps.IsRunning || await _gps.StartAsync();
             Map.MyLocationEnabled = active;
             GpsStatus.Text = active ? "GPS je aktivan" : "GPS dozvola nije odobrena";
-            StatusLabel.Text = "Native MapLibre · kamionska ruta · glasovna/naredna uputstva u pripremi";
+            StatusLabel.Text = "Native MapLibre · GPS · kamionska navigacija · glasovna uputstva";
         }
         catch (Exception ex)
         {
