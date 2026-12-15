@@ -68,6 +68,7 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
             }
         }
         File.Move(temp, path, true);
+        await EnsureGlyphsAsync(http, token);
         var installed = new InstalledMapPackage(item.Id, item.DisplayName, path, new FileInfo(path).Length, DateTime.UtcNow);
         var all = (await GetInstalledAsync(token)).Where(x => !string.Equals(x.Id, item.Id, StringComparison.OrdinalIgnoreCase))
             .Append(installed).ToArray();
@@ -84,9 +85,50 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         using var reader = new StreamReader(stream);
         var style = await reader.ReadToEndAsync(token);
         style = style.Replace("__PROMAP_PM_TILES_URL__", new Uri(package.FilePath).AbsoluteUri, StringComparison.Ordinal);
+        var glyphRoot = await EnsureGlyphsAsync(token);
+        var glyphTemplate = glyphRoot is null
+            ? endpoints.BaseUrl.TrimEnd('/') + "/fonts/{fontstack}/{range}.pbf"
+            : new Uri(glyphRoot).AbsoluteUri.TrimEnd('/') + "/{fontstack}/{range}.pbf";
         style = style.Replace("\"glyphs\": \"/fonts/{fontstack}/{range}.pbf\"",
-            "\"glyphs\": \"" + endpoints.BaseUrl.TrimEnd('/') + "/fonts/{fontstack}/{range}.pbf" + "\"",
-            StringComparison.Ordinal);
+            "\"glyphs\": \"" + glyphTemplate + "\"", StringComparison.Ordinal);
         return style;
+    }
+
+    private static readonly string[] GlyphRanges = ["0-255", "256-511", "512-767", "768-1023", "1024-1279", "1280-1535"];
+    private static readonly string[] FontStacks = ["Noto Sans Regular", "Noto Sans Italic"];
+
+    private async Task<string?> EnsureGlyphsAsync(CancellationToken token)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        return await EnsureGlyphsAsync(http, token);
+    }
+
+    private async Task<string?> EnsureGlyphsAsync(HttpClient http, CancellationToken token)
+    {
+        var root = Path.Combine(_root, "fonts");
+        try
+        {
+            foreach (var font in FontStacks)
+            {
+                var folder = Path.Combine(root, font);
+                Directory.CreateDirectory(folder);
+                foreach (var range in GlyphRanges)
+                {
+                    var path = Path.Combine(folder, range + ".pbf");
+                    if (File.Exists(path)) continue;
+                    var uri = endpoints.CreateUri($"fonts/{Uri.EscapeDataString(font)}/{range}.pbf");
+                    using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+                    if (!response.IsSuccessStatusCode) return null;
+                    var bytes = await response.Content.ReadAsByteArrayAsync(token);
+                    if (bytes.Length == 0) return null;
+                    await File.WriteAllBytesAsync(path, bytes, token);
+                }
+            }
+            return root;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+        {
+            return null;
+        }
     }
 }
