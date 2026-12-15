@@ -38,6 +38,7 @@ public partial class MainPage : ContentPage
     private bool _rerouting;
     private int _routeProgressIndex;
     private double _routeProgressMeters;
+    private double[] _routeCumulativeMeters = [];
     private double _lastMapBearing;
     private bool _routeHazmat;
     private string? _routeAdrClass;
@@ -367,6 +368,7 @@ public partial class MainPage : ContentPage
             _routePoints = route.Points;
             _routeProgressIndex = 0;
             _routeProgressMeters = 0;
+            _routeCumulativeMeters = BuildRouteCumulativeDistances(_routePoints);
             _nextGuidanceIndex = 0;
             _lastAnnouncedManeuver = -1;
             _arrivalAnnounced = false;
@@ -678,6 +680,9 @@ public partial class MainPage : ContentPage
         {
             var route = await _routing.CalculateAsync(location, _routeDestination, _routeHazmat, _routeAdrClass, _routeGoods);
             _routePoints = route.Points;
+            _routeProgressIndex = 0;
+            _routeProgressMeters = 0;
+            _routeCumulativeMeters = BuildRouteCumulativeDistances(_routePoints);
             _guidanceSteps = route.Maneuvers;
             _speedLimits = route.SpeedLimits;
             _nextGuidanceIndex = 0;
@@ -720,11 +725,19 @@ public partial class MainPage : ContentPage
 
         // Keep progress monotonic: GPS drift must not move the active route segment backwards.
         _routeProgressIndex = Math.Max(_routeProgressIndex, nearestIndex);
-        _routeProgressMeters = 0;
-        for (var i = 1; i <= _routeProgressIndex; i++)
-            _routeProgressMeters += DistanceMeters(
-                _routePoints[i - 1].Latitude, _routePoints[i - 1].Longitude,
-                _routePoints[i].Latitude, _routePoints[i].Longitude);
+        _routeProgressMeters = _routeProgressIndex < _routeCumulativeMeters.Length
+            ? _routeCumulativeMeters[_routeProgressIndex]
+            : 0;
+    }
+
+    private static double[] BuildRouteCumulativeDistances(IReadOnlyList<Location> points)
+    {
+        var cumulative = new double[points.Count];
+        for (var i = 1; i < points.Count; i++)
+            cumulative[i] = cumulative[i - 1] + DistanceMeters(
+                points[i - 1].Latitude, points[i - 1].Longitude,
+                points[i].Latitude, points[i].Longitude);
+        return cumulative;
     }
 
     private void UpdateSpeedLimit(Location location)
