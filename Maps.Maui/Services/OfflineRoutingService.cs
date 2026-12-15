@@ -80,8 +80,9 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
         if (installed.Count == 0) return [];
 
         var candidate = near is { } point
-            ? installed.FirstOrDefault(x => Covers(x, point, point)) ?? installed[0]
+            ? installed.FirstOrDefault(x => Covers(x, point, point))
             : installed[0];
+        if (candidate is null) return [];
 
         await _gate.WaitAsync(token);
         try
@@ -129,7 +130,8 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
     {
         var installed = await GetInstalledAsync(token);
         if (installed.Count == 0) return null;
-        var candidate = installed.FirstOrDefault(x => Covers(x, start, destination)) ?? installed[0];
+        var candidate = installed.FirstOrDefault(x => Covers(x, start, destination));
+        if (candidate is null) return null;
         await _gate.WaitAsync(token);
         try
         {

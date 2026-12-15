@@ -152,10 +152,18 @@ public sealed class TruckRoutingService(
                 truck, token);
             if (offlineRoute is null) throw new InvalidOperationException(
                 "Online server nije dostupan, a instalirani offline region ne pokriva celu rutu. Preuzmite odgovarajući region u Offline mapama.", ex);
+            var warning = "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.";
+            if (offlineRoute.Violations.Count > 0)
+            {
+                var examples = string.Join("; ", offlineRoute.Violations.Take(3)
+                    .Select(v => $"{v.Road}: {v.Type} (limit {v.Limit:0.##})"));
+                warning += $" PAŽNJA: graf je prijavio {offlineRoute.Violations.Count} mogućih prekoračenja dimenzija/težine. {examples}.";
+            }
+
             return new TruckRouteResult(
                 offlineRoute.Points.Select(p => new Location(p.Lat, p.Lon)).ToArray(),
                 offlineRoute.DistanceMeters, offlineRoute.DurationSeconds, "Native offline CH router",
-                "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.",
+                warning,
                 offlineRoute.Maneuvers.Select(m => new RouteGuidanceStep(
                     m.Instruction, m.Latitude, m.Longitude, m.DistanceFromStartMeters,
                     m.RoadName, m.Lanes, m.Destination, m.RoundaboutExit)).ToArray(),
