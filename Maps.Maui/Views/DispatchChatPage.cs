@@ -7,13 +7,15 @@ namespace Maps.Maui.Views;
 public sealed class DispatchChatPage : ContentPage
 {
     private readonly MobileApiClient _api;
+    private readonly LiveConnectionService _live;
     private readonly VerticalStackLayout _messages = new() { Spacing = 8, Padding = new Thickness(12) };
     private readonly Entry _composer = new() { Placeholder = "Napišite poruku…", TextColor = Color.FromArgb("#F0FDF4"), PlaceholderColor = Color.FromArgb("#789B90") };
     private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
 
-    public DispatchChatPage(MobileApiClient api)
+    public DispatchChatPage(MobileApiClient api, LiveConnectionService live)
     {
         _api = api;
+        _live = live;
         Title = "Poruke · Dispečer";
         BackgroundColor = Color.FromArgb("#061B17");
 
@@ -50,8 +52,18 @@ public sealed class DispatchChatPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _live.NotificationReceived += OnLiveMessage;
         await LoadAsync();
     }
+
+    protected override void OnDisappearing()
+    {
+        _live.NotificationReceived -= OnLiveMessage;
+        base.OnDisappearing();
+    }
+
+    private void OnLiveMessage(object? sender, string message)
+        => MainThread.BeginInvokeOnMainThread(async () => await LoadAsync());
 
     private async Task LoadAsync()
     {
