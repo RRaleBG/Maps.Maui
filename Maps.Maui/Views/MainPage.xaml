@@ -98,6 +98,8 @@
                             <Label x:Name="GuidanceRoadLabel" Text="" TextColor="#D1FAE5" FontSize="12" />
                             <Label x:Name="GuidanceLaneLabel" Text="" TextColor="#A7C8BE" FontSize="11"
                                    LineBreakMode="WordWrap" />
+                            <Label x:Name="SpeedLimitLabel" Text="Ograničenje brzine —" TextColor="#FDE68A"
+                                   FontSize="11" FontAttributes="Bold" />
                             <Label x:Name="Coordinates" Text="Čekam GPS signal…" TextColor="#A7C8BE"
                                    FontSize="12" />
                             <Label x:Name="TelemetryStatusLabel" Text="GPS telemetrija nije aktivna."

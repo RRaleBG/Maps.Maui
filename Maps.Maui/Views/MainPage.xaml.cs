@@ -28,6 +28,8 @@ public partial class MainPage : ContentPage
     private TruckBanSummaryService.Result? _truckBanSummary;
     private MobileLoginResponse? _session;
     private IReadOnlyList<RouteGuidanceStep> _guidanceSteps = [];
+    private IReadOnlyList<RouteSpeedLimit> _speedLimits = [];
+    private IReadOnlyList<Location> _routePoints = [];
     private int _nextGuidanceIndex;
     private int _lastAnnouncedManeuver = -1;
     private bool _arrivalAnnounced;
@@ -290,6 +292,8 @@ public partial class MainPage : ContentPage
             CurrentPin.Location = current;
             DestinationPin.Location = destination!;
             _guidanceSteps = route.Maneuvers;
+            _speedLimits = route.SpeedLimits;
+            _routePoints = route.Points;
             _nextGuidanceIndex = 0;
             _lastAnnouncedManeuver = -1;
             _arrivalAnnounced = false;
@@ -460,6 +464,7 @@ public partial class MainPage : ContentPage
                 TelemetryStatusLabel.Text = _telemetry.StatusText;
             CurrentPin.Location = location;
             UpdateGuidance(location);
+            UpdateSpeedLimit(location);
         });
     }
 
@@ -482,6 +487,45 @@ public partial class MainPage : ContentPage
             _ => 11.0
         };
         handler.Controller.FlyTo(centerLat, centerLon, zoom, bearing: 0, pitch: 0, durationMs: 1000);
+    }
+
+    private void UpdateSpeedLimit(Location location)
+    {
+        if (_speedLimits.Count == 0 || _routePoints.Count < 2)
+        {
+            SpeedLimitLabel.Text = "Ograničenje brzine —";
+            return;
+        }
+
+        var nearestIndex = 0;
+        var nearestDistance = double.MaxValue;
+        for (var i = 0; i < _routePoints.Count; i++)
+        {
+            var point = _routePoints[i];
+            var distance = DistanceMeters(location.Latitude, location.Longitude, point.Latitude, point.Longitude);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestIndex = i;
+            }
+        }
+
+        var progress = 0d;
+        for (var i = 1; i <= nearestIndex; i++)
+            progress += DistanceMeters(_routePoints[i - 1].Latitude, _routePoints[i - 1].Longitude,
+                _routePoints[i].Latitude, _routePoints[i].Longitude);
+
+        var limit = _speedLimits.Where(s => s.FromMeters <= progress).OrderBy(s => s.FromMeters).LastOrDefault();
+        if (limit is null)
+        {
+            SpeedLimitLabel.Text = "Ograničenje brzine —";
+            return;
+        }
+
+        var speed = location.Speed is { } metersPerSecond and >= 0 ? metersPerSecond * 3.6 : (double?)null;
+        SpeedLimitLabel.Text = speed is { } kmh
+            ? $"Ograničenje {limit.Kmh} km/h · trenutno {kmh:0} km/h"
+            : $"Ograničenje {limit.Kmh} km/h";
     }
 
     private void UpdateGuidance(Location location)

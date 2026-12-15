@@ -9,9 +9,11 @@ public sealed record RouteGuidanceStep(
     string Instruction, double Latitude, double Longitude, double DistanceFromStartMeters,
     string? RoadName = null, string? Lanes = null, string? Destination = null, int? RoundaboutExit = null);
 
+public sealed record RouteSpeedLimit(double FromMeters, int Kmh);
+
 public sealed record TruckRouteResult(
     IReadOnlyList<Location> Points, double DistanceMeters, double DurationSeconds, string Engine,
-    string? Warning, IReadOnlyList<RouteGuidanceStep> Maneuvers);
+    string? Warning, IReadOnlyList<RouteGuidanceStep> Maneuvers, IReadOnlyList<RouteSpeedLimit> SpeedLimits);
 
 /// <summary>Online truck-aware API first; installed PMGB package is the offline fallback.</summary>
 public sealed class TruckRoutingService(
@@ -124,13 +126,23 @@ public sealed class TruckRoutingService(
                         step.TryGetProperty("roundaboutExit", out var exit) && exit.ValueKind == JsonValueKind.Number ? exit.GetInt32() : null));
                 }
             }
+            var speedLimits = new List<RouteSpeedLimit>();
+            if (root.TryGetProperty("speedLimits", out var speedLimitArray) && speedLimitArray.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var span in speedLimitArray.EnumerateArray())
+                {
+                    if (span.TryGetProperty("fromMeters", out var from) &&
+                        span.TryGetProperty("kmh", out var kmh) && kmh.GetInt32() > 0)
+                        speedLimits.Add(new RouteSpeedLimit(from.GetDouble(), kmh.GetInt32()));
+                }
+            }
             var isTruckSafe = root.TryGetProperty("isTruckSafe", out var safeValue) && safeValue.GetBoolean();
             var warning = isTruckSafe ? null :
                 "Server nije potvrdio da je ruta bez ograničenja za izabrano vozilo. Proverite upozorenja pre polaska.";
             return new TruckRouteResult(points,
                 route.TryGetProperty("distance", out var distance) ? distance.GetDouble() : 0,
                 route.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
-                engine, warning, maneuvers);
+                engine, warning, maneuvers, speedLimits);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
@@ -146,7 +158,8 @@ public sealed class TruckRoutingService(
                 "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.",
                 offlineRoute.Maneuvers.Select(m => new RouteGuidanceStep(
                     m.Instruction, m.Latitude, m.Longitude, m.DistanceFromStartMeters,
-                    m.RoadName, m.Lanes, m.Destination, m.RoundaboutExit)).ToArray());
+                    m.RoadName, m.Lanes, m.Destination, m.RoundaboutExit)).ToArray(),
+                offlineRoute.SpeedLimits.Select(s => new RouteSpeedLimit(s.FromMeters, s.Kmh)).ToArray());
         }
     }
 }
