@@ -103,8 +103,6 @@ public sealed class PrivateMessagesPage : ContentPage
         Grid.SetRow(footer, 2);
         Content = layout;
 
-        _live.DirectMessageReceived += OnDirectMessageReceived;
-        _live.DirectMessagesRead += OnDirectMessagesRead;
         ShowContacts();
     }
 
@@ -113,7 +111,10 @@ public sealed class PrivateMessagesPage : ContentPage
         base.OnAppearing();
         var session = await _sessions.GetAsync();
         _myUserId = session?.User.Id;
-        await LoadContactsAsync();
+        _live.DirectMessageReceived += OnDirectMessageReceived;
+        _live.DirectMessagesRead += OnDirectMessagesRead;
+        if (_openContact is null) await LoadContactsAsync();
+        else await LoadConversationAsync();
     }
 
     protected override void OnDisappearing()
