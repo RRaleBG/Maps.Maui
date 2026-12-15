@@ -39,8 +39,6 @@ public partial class MainPage : ContentPage
             MainThread.BeginInvokeOnMainThread(() => StatusLabel.Text = message);
         CurrentPin.Location = new Location(44.8176, 20.4569);
         DestinationPin.Location = new Location(45.2551, 19.8335);
-        RouteLine.Geopath.Add(new Location(44.8176, 20.4569));
-        RouteLine.Geopath.Add(new Location(45.2551, 19.8335));
     }
 
     protected override async void OnAppearing()
@@ -129,22 +127,6 @@ public partial class MainPage : ContentPage
         catch (Exception ex)
         {
             StatusLabel.Text = $"Offline režim · {ex.Message}";
-        }
-        await LoadDashboardAsync();
-    }
-
-    private async Task LoadDashboardAsync()
-    {
-        try
-        {
-            var summary = await _api.GetDashboardAsync();
-            DashboardSummaryLabel.Text = summary is null ? "Operativni pregled nije dostupan." :
-                $"Ture: {summary.ActiveTrips}  ·  Vozila: {summary.ActiveVehicles}  ·  Vozači: {summary.ActiveDrivers}\n" +
-                $"Otvorena upozorenja: {summary.OpenAlerts}  ·  Nalozi na čekanju: {summary.PendingOrders}  ·  Danas: {summary.TodayRevenue:N2}";
-        }
-        catch (Exception ex)
-        {
-            DashboardSummaryLabel.Text = $"Operativni pregled: {ex.Message}";
         }
     }
 
@@ -306,9 +288,9 @@ public partial class MainPage : ContentPage
         => StatusLabel.Text = "Native MapLibre mapa · OSM/CARTO tiles · GPS";
 
     private async void OnProfileClicked(object sender, EventArgs e)
-        => await DisplayAlert("Profil", $"{_session?.User.DisplayName}
-{_session?.User.Email}
-{string.Join(", ", _session?.User.Roles ?? [])}", "Zatvori");
+        => await DisplayAlert("Profil",
+            $"{_session?.User.DisplayName}\n{_session?.User.Email}\n{string.Join(", ", _session?.User.Roles ?? [])}",
+            "Zatvori");
 
     private void OnLocationChanged(object? sender, Location location)
     {
@@ -370,11 +352,13 @@ public partial class MainPage : ContentPage
     private static string FormatJson(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Array)
-            return $"Broj stavki: {element.GetArrayLength()}
+        {
+            var items = element.EnumerateArray()
+                .Take(12)
+                .Select((item, index) => $"{index + 1}. {Summarize(item)}");
+            return $"Broj stavki: {element.GetArrayLength()}\n\n{string.Join("\n", items)}";
+        }
 
-" + element.EnumerateArray()
-                .Take(12).Select((item, index) => $"{index + 1}. {Summarize(item)}").Aggregate((a, b) => a + "
-" + b);
         return JsonSerializer.Serialize(element, new JsonSerializerOptions { WriteIndented = true });
     }
 

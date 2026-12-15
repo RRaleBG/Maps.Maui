@@ -98,8 +98,6 @@
                                 BackgroundColor="#10B981" TextColor="#03251C"
                                 VerticalOptions="Center" />
                     </Grid>
-                    <Label x:Name="DashboardSummaryLabel" Text="Učitavanje operativnog pregleda…" TextColor="#A7C8BE"
-                           FontSize="12" LineBreakMode="WordWrap" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Entry x:Name="DestinationEntry" Grid.ColumnSpan="2" Placeholder="Odredište (grad, adresa ili POI)"
                                TextColor="#F0FDF4" PlaceholderColor="#789B90" BackgroundColor="#16483B" />
@@ -111,13 +109,13 @@
                                 BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
-                        <Button Text="Offline mapa" Clicked="OnOfflineMapClicked" BackgroundColor="#16483B"
-                                TextColor="#D1FAE5" />
-                        <Button Grid.Column="1" Text="Moje ture" Clicked="OnTripsClicked" BackgroundColor="#16483B"
+                        <Button Text="Moje ture" Clicked="OnTripsClicked" BackgroundColor="#16483B"
                                 TextColor="#D1FAE5" />
                         <Button Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
                                 BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </Grid>
+                    <Button Text="Offline mapa" Clicked="OnOfflineMapClicked" BackgroundColor="#16483B"
+                            TextColor="#D1FAE5" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Button Text="Navigacija" Clicked="OnNavigationClicked" BackgroundColor="#10B981"
                                 TextColor="#03251C" FontAttributes="Bold" />
