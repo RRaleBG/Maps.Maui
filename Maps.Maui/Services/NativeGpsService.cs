@@ -21,18 +21,17 @@ public sealed class NativeGpsService
             var current = await Geolocation.Default.GetLocationAsync(
                 new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)), cancellationToken);
             if (current is not null) Publish(current);
-#if ANDROID
-            StartAndroidForegroundService();
-#endif
-
             if (!IsRunning)
             {
                 Geolocation.Default.LocationChanged += OnLocationChanged;
                 Geolocation.Default.ListeningFailed += OnListeningFailed;
                 IsRunning = await Geolocation.Default.StartListeningForegroundAsync(
                     new GeolocationListeningRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(1)));
+#if ANDROID
+                if (IsRunning) StartAndroidForegroundService();
+#endif
             }
-            return IsRunning || LastLocation is not null;
+            return IsRunning;
         }
         catch (FeatureNotEnabledException)
         {
