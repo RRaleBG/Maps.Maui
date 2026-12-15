@@ -20,7 +20,7 @@ public sealed class ExpenseQueueService
         _sessions = sessions;
         Connectivity.Current.ConnectivityChanged += (_, args) =>
         {
-            if (args.NetworkAccess == NetworkAccess.Internet) _ = SyncAsync();
+            if (args.NetworkAccess == NetworkAccess.Internet) _ = SyncIfSignedInAsync();
         };
     }
 
@@ -66,6 +66,13 @@ public sealed class ExpenseQueueService
             await QueueAsync(draft, token);
             return false;
         }
+    }
+
+    private async Task SyncIfSignedInAsync()
+    {
+        try { await SyncAsync(); }
+        catch (InvalidOperationException) { }
+        catch (HttpRequestException) { }
     }
 
     public async Task<int> SyncAsync(CancellationToken token = default)
