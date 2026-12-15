@@ -14,11 +14,8 @@ public sealed class CompliancePage : ContentPage
     private static readonly Color Text = Color.FromArgb("#F0FDF4");
     private static readonly Color Muted = Color.FromArgb("#A7C8BE");
     private static readonly Color Accent = Color.FromArgb("#5EEAD4");
-    private readonly bool _fleetMode;
-
     public CompliancePage(bool fleetMode)
     {
-        _fleetMode = fleetMode;
         Title = "Poljska · SENT / RMPD";
         BackgroundColor = Color.FromArgb("#061B17");
 
@@ -51,14 +48,12 @@ public sealed class CompliancePage : ContentPage
             "RMPD",
             "Prijava međunarodnog drumskog prevoza",
             "Odvojeni tok za podatke o prevozniku, vozilu, vozaču, relaciji i referentnom broju prijave.",
-            "RMPD integracija nije povezana sa serverom.",
-            "RMPD"));
+            "RMPD integracija nije povezana sa serverom."));
         content.Children.Add(BuildModule(
             "SENT-GEO",
             "Praćenje robe i geolokacije",
             "Odvojeni tok za SENT prijavu, identifikator robe, referentni broj i praćenje GPS događaja.",
-            "SENT-GEO integracija nije povezana sa serverom.",
-            "SENT-GEO"));
+            "SENT-GEO integracija nije povezana sa serverom."));
 
         var note = new Border
         {
@@ -94,7 +89,7 @@ public sealed class CompliancePage : ContentPage
         ToolbarItems.Add(new ToolbarItem("Zatvori", null, async () => await Navigation.PopModalAsync()));
     }
 
-    private static View BuildModule(string code, string title, string description, string status, string tag)
+    private static View BuildModule(string code, string title, string description, string status)
     {
         var stack = new VerticalStackLayout { Spacing = 8 };
         stack.Children.Add(new Label
