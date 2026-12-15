@@ -42,6 +42,18 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
         catch (Exception) { return session.AccessToken; }
     }
 
+    public async Task JoinDriverAsync(Guid driverId)
+    {
+        if (_connection?.State == HubConnectionState.Connected)
+            await _connection.InvokeAsync("JoinDriver", driverId);
+    }
+
+    public async Task JoinCompanyAsync()
+    {
+        if (_connection?.State == HubConnectionState.Connected)
+            await _connection.InvokeAsync("JoinCompany");
+    }
+
     private static string ReadMessage(JsonElement message)
     {
         foreach (var key in new[] { "text", "message", "preview" })
