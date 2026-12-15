@@ -11,13 +11,15 @@ public sealed class GpsTelemetryService
 {
     private readonly NativeGpsService gps;
     private readonly MobileApiClient api;
+    private readonly MobileSessionStore sessions;
 
     private const int MaxQueued = 720;
     private static readonly TimeSpan MovingInterval = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StandingInterval = TimeSpan.FromSeconds(60);
-    private readonly string _queuePath = Path.Combine(FileSystem.AppDataDirectory, "gps-queue.json");
+    private readonly string _queueRoot = Path.Combine(FileSystem.AppDataDirectory, "gps-queue");
+    private string? _queuePath;
     private readonly object _sync = new();
-    private readonly List<GpsPositionRequest> _queue = LoadQueue();
+    private List<GpsPositionRequest> _queue = [];
     private Guid? _vehicleId;
     private Guid? _tripId;
     private DateTimeOffset _lastQueuedAt = DateTimeOffset.MinValue;
@@ -27,10 +29,11 @@ public sealed class GpsTelemetryService
     public string StatusText { get; private set; } = "GPS telemetrija nije aktivna.";
     public event EventHandler? StatusChanged;
 
-    public GpsTelemetryService(NativeGpsService gps, MobileApiClient api)
+    public GpsTelemetryService(NativeGpsService gps, MobileApiClient api, MobileSessionStore sessions)
     {
         this.gps = gps;
         this.api = api;
+        this.sessions = sessions;
         gps.LocationChanged += OnLocationChanged;
         Connectivity.Current.ConnectivityChanged += (_, args) =>
         {
@@ -42,6 +45,10 @@ public sealed class GpsTelemetryService
     {
         try
         {
+            var session = await sessions.GetAsync();
+            if (session is null) return null;
+            _queuePath = Path.Combine(_queueRoot, $"{session.User.Id:N}.json");
+            lock (_sync) _queue = LoadQueue(_queuePath);
             var portal = await api.GetDriverPortalAsync(token);
             var trip = portal?.Trip;
             var vehicleId = trip?.VehicleId ?? portal?.Driver?.CurrentVehicleId;
@@ -81,7 +88,12 @@ public sealed class GpsTelemetryService
         _tripId = null;
         if (clearQueue)
         {
-            lock (_sync) { _queue.Clear(); SaveQueue(); }
+            lock (_sync)
+            {
+                _queue.Clear();
+                SaveQueue();
+                _queuePath = null;
+            }
         }
         StatusText = "GPS telemetrija je zaustavljena.";
         StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -118,7 +130,11 @@ public sealed class GpsTelemetryService
             while (true)
             {
                 GpsPositionRequest? next;
-                lock (_sync) next = _queue.FirstOrDefault();
+                lock (_sync)
+                {
+                    if (_queuePath is null) break;
+                    next = _queue.FirstOrDefault();
+                }
                 if (next is null) break;
                 try
                 {
@@ -140,20 +156,25 @@ public sealed class GpsTelemetryService
         }
     }
 
-    private List<GpsPositionRequest> LoadQueue()
+    private static List<GpsPositionRequest> LoadQueue(string path)
     {
-        try { return File.Exists(_queuePath) ? JsonSerializer.Deserialize<List<GpsPositionRequest>>(File.ReadAllText(_queuePath)) ?? [] : []; }
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<GpsPositionRequest>>(File.ReadAllText(path)) ?? [] : []; }
         catch (Exception) { return []; }
     }
 
     private void SaveQueue()
     {
+        if (_queuePath is null) return;
+        Directory.CreateDirectory(_queueRoot);
         var temp = _queuePath + ".part";
         try
         {
             File.WriteAllText(temp, JsonSerializer.Serialize(_queue));
             File.Move(temp, _queuePath, true);
         }
-        catch (Exception) { try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } }
+        catch (Exception)
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch (Exception) { }
+        }
     }
 }
