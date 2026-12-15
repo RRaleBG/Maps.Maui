@@ -2,6 +2,7 @@ using Maps.Maui.Models;
 using Maps.Maui.Services;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
+using System.Text.Json;
 
 namespace Maps.Maui.Views;
 
@@ -24,6 +25,8 @@ public sealed class PrivateMessagesPage : ContentPage
     private MessageContact? _openContact;
     private Guid? _myUserId;
     private bool _loading;
+    private readonly string _cacheFolder = Path.Combine(FileSystem.AppDataDirectory, "private-messages");
+    private static readonly JsonSerializerOptions CacheOptions = new(JsonSerializerDefaults.Web);
 
     public PrivateMessagesPage(MobileApiClient api, MobileSessionStore sessions, LiveConnectionService live)
     {
@@ -84,9 +87,11 @@ public sealed class PrivateMessagesPage : ContentPage
         var send = new Button { Text = "Pošalji", BackgroundColor = Color.FromArgb("#10B981"), TextColor = Color.FromArgb("#03251C"), FontAttributes = FontAttributes.Bold };
         attach.Clicked += async (_, _) => await SendFileAsync();
         send.Clicked += async (_, _) => await SendAsync();
-        composerBar.Add(_composer);
-        composerBar.Add(attach, 1);
-        composerBar.Add(send, 2);
+        composerBar.Children.Add(_composer);
+        composerBar.Children.Add(attach);
+        composerBar.Children.Add(send);
+        Grid.SetColumn(attach, 1);
+        Grid.SetColumn(send, 2);
         var footer = new VerticalStackLayout { Spacing = 2, Children = { _status, composerBar } };
 
         var layout = new Grid
@@ -143,10 +148,18 @@ public sealed class PrivateMessagesPage : ContentPage
             _loading = true;
             _status.Text = "Učitavanje kontakata…";
             _contacts = await _api.GetMessageContactsAsync() ?? [];
+            await SaveCacheAsync("contacts.json", _contacts);
             _contactsView.ItemsSource = _contacts;
             _status.Text = $"{_contacts.Count} kontakata";
         }
-        catch (Exception ex) { _status.Text = ex.Message; }
+        catch (Exception ex)
+        {
+            _contacts = await LoadCacheAsync<List<MessageContact>>("contacts.json") ?? [];
+            _contactsView.ItemsSource = _contacts;
+            _status.Text = _contacts.Count > 0
+                ? "Bez veze · prikazana je sačuvana lista kontakata"
+                : ex.Message;
+        }
         finally { _loading = false; }
     }
 
@@ -164,12 +177,18 @@ public sealed class PrivateMessagesPage : ContentPage
         try
         {
             _messages = await _api.GetDirectConversationAsync(_openContact.UserId) ?? [];
+            await SaveCacheAsync($"conversation-{_openContact.UserId:N}.json", _messages);
             RenderMessages();
             if (_messages.Any(m => m.SenderUserId == _openContact.UserId && m.ReadAt is null))
                 await _api.MarkDirectReadAsync(_openContact.UserId);
             _status.Text = $"{_messages.Count} poruka · osveženo {DateTime.Now:HH:mm}";
         }
-        catch (Exception ex) { _status.Text = _messages.Count > 0 ? "Bez veze · prikazane su sačuvane poruke" : ex.Message; }
+        catch (Exception ex)
+        {
+            _messages = await LoadCacheAsync<List<DirectMessage>>($"conversation-{_openContact.UserId:N}.json") ?? _messages;
+            RenderMessages();
+            _status.Text = _messages.Count > 0 ? "Bez veze · prikazane su sačuvane poruke" : ex.Message;
+        }
     }
 
     private void RenderMessages()
@@ -289,6 +308,28 @@ public sealed class PrivateMessagesPage : ContentPage
         catch (Exception ex) { await DisplayAlert("Prilog", ex.Message, "Zatvori"); }
     }
 
+    private async Task SaveCacheAsync<T>(string name, T value)
+    {
+        try
+        {
+            Directory.CreateDirectory(_cacheFolder);
+            await File.WriteAllTextAsync(Path.Combine(_cacheFolder, name), JsonSerializer.Serialize(value, CacheOptions));
+        }
+        catch (IOException) { }
+    }
+
+    private async Task<T?> LoadCacheAsync<T>(string name)
+    {
+        try
+        {
+            var path = Path.Combine(_cacheFolder, name);
+            return File.Exists(path)
+                ? JsonSerializer.Deserialize<T>(await File.ReadAllTextAsync(path), CacheOptions)
+                : default;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException) { return default; }
+    }
+
     private void OnDirectMessageReceived(DirectMessage message)
     {
         MainThread.BeginInvokeOnMainThread(async () =>
@@ -298,6 +339,7 @@ public sealed class PrivateMessagesPage : ContentPage
             if (_openContact?.UserId == other && _messages.All(m => m.Id != message.Id))
             {
                 _messages.Add(message);
+                await SaveCacheAsync($"conversation-{other:N}.json", _messages);
                 RenderMessages();
                 if (message.SenderUserId != _myUserId)
                     await _api.MarkDirectReadAsync(other);
