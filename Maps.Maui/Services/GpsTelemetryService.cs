@@ -11,7 +11,7 @@ public sealed class GpsTelemetryService
 {
     private readonly NativeGpsService gps;
     private readonly MobileApiClient api;
-{
+
     private const int MaxQueued = 720;
     private static readonly TimeSpan MovingInterval = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StandingInterval = TimeSpan.FromSeconds(60);
