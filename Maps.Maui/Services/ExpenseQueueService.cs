@@ -5,34 +5,41 @@ using Microsoft.Maui.Storage;
 
 namespace Maps.Maui.Services;
 
-/// <summary>Persists driver expenses locally when the network is unavailable and retries on reconnect.</summary>
+/// <summary>Per-account offline expense queue; queued receipts are never replayed under another account.</summary>
 public sealed class ExpenseQueueService
 {
     private readonly MobileApiClient _api;
-    private readonly string _folder = Path.Combine(FileSystem.AppDataDirectory, "pending-expenses");
+    private readonly MobileSessionStore _sessions;
+    private readonly string _root = Path.Combine(FileSystem.AppDataDirectory, "pending-expenses");
     private readonly SemaphoreSlim _gate = new(1, 1);
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    public ExpenseQueueService(MobileApiClient api)
+    public ExpenseQueueService(MobileApiClient api, MobileSessionStore sessions)
     {
         _api = api;
+        _sessions = sessions;
         Connectivity.Current.ConnectivityChanged += (_, args) =>
         {
             if (args.NetworkAccess == NetworkAccess.Internet) _ = SyncAsync();
         };
     }
 
-    public int PendingCount => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.json").Length : 0;
-
-    public IReadOnlyList<DriverExpenseDraft> GetPendingDrafts()
+    public async Task<int> GetPendingCountAsync(CancellationToken token = default)
     {
-        if (!Directory.Exists(_folder)) return [];
+        var folder = await GetAccountFolderAsync(token);
+        return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").Length : 0;
+    }
+
+    public async Task<IReadOnlyList<DriverExpenseDraft>> GetPendingDraftsAsync(CancellationToken token = default)
+    {
+        var folder = await GetAccountFolderAsync(token);
+        if (!Directory.Exists(folder)) return [];
         var drafts = new List<DriverExpenseDraft>();
-        foreach (var path in Directory.GetFiles(_folder, "*.json"))
+        foreach (var path in Directory.GetFiles(folder, "*.json"))
         {
             try
             {
-                var draft = JsonSerializer.Deserialize<DriverExpenseDraft>(File.ReadAllText(path), Options);
+                var draft = JsonSerializer.Deserialize<DriverExpenseDraft>(await File.ReadAllTextAsync(path, token), Options);
                 if (draft is not null) drafts.Add(draft);
             }
             catch (Exception ex) when (ex is IOException or JsonException) { }
@@ -42,6 +49,7 @@ public sealed class ExpenseQueueService
 
     public async Task<bool> SubmitAsync(DriverExpenseDraft draft, CancellationToken token = default)
     {
+        ArgumentNullException.ThrowIfNull(draft);
         draft = draft with { ClientId = draft.ClientId ?? Guid.NewGuid() };
         try
         {
@@ -62,12 +70,13 @@ public sealed class ExpenseQueueService
 
     public async Task<int> SyncAsync(CancellationToken token = default)
     {
+        var folder = await GetAccountFolderAsync(token);
         await _gate.WaitAsync(token);
         try
         {
-            if (!Directory.Exists(_folder)) return 0;
+            if (!Directory.Exists(folder)) return 0;
             var sent = 0;
-            foreach (var path in Directory.GetFiles(_folder, "*.json").OrderBy(x => x, StringComparer.Ordinal))
+            foreach (var path in Directory.GetFiles(folder, "*.json").OrderBy(x => x, StringComparer.Ordinal))
             {
                 token.ThrowIfCancellationRequested();
                 DriverExpenseDraft? draft;
@@ -92,12 +101,21 @@ public sealed class ExpenseQueueService
 
     private async Task QueueAsync(DriverExpenseDraft draft, CancellationToken token)
     {
-        Directory.CreateDirectory(_folder);
+        var folder = await GetAccountFolderAsync(token);
+        Directory.CreateDirectory(folder);
         var id = draft.ClientId ?? Guid.NewGuid();
         var stable = draft with { ClientId = id };
-        var path = Path.Combine(_folder, $"{id:N}.json");
+        var path = Path.Combine(folder, $"{id:N}.json");
         var temp = path + ".part";
         await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(stable, Options), token);
         File.Move(temp, path, true);
+    }
+
+    private async Task<string> GetAccountFolderAsync(CancellationToken token)
+    {
+        var session = await _sessions.GetAsync();
+        if (session is null) throw new InvalidOperationException("Prijavite se da biste pristupili redu troškova.");
+        token.ThrowIfCancellationRequested();
+        return Path.Combine(_root, session.User.Id.ToString("N"));
     }
 }
