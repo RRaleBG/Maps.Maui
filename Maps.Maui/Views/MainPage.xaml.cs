@@ -33,7 +33,7 @@ public partial class MainPage : ContentPage
         _api = new MobileApiClient(_endpoints, _sessions);
         _telemetry = new GpsTelemetryService(_gps, _api);
         _telemetry.StatusChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
-            StatusLabel.Text = _telemetry.StatusText);
+            TelemetryStatusLabel.Text = _telemetry.StatusText);
         _offline = new OfflineRoutingService(_endpoints);
         _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _offline, _api);
@@ -373,7 +373,7 @@ public partial class MainPage : ContentPage
             Coordinates.Text = $"{location.Latitude:F6}, {location.Longitude:F6} · ±{location.Accuracy ?? 0:F0} m";
             GpsStatus.Text = "GPS signal primljen";
             if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
-                StatusLabel.Text = _telemetry.StatusText;
+                TelemetryStatusLabel.Text = _telemetry.StatusText;
             CurrentPin.Location = location;
             UpdateGuidance(location);
         });

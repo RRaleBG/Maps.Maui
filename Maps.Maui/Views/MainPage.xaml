@@ -96,6 +96,8 @@
                                    LineBreakMode="WordWrap" />
                             <Label x:Name="Coordinates" Text="Čekam GPS signal…" TextColor="#A7C8BE"
                                    FontSize="12" />
+                            <Label x:Name="TelemetryStatusLabel" Text="GPS telemetrija nije aktivna."
+                                   TextColor="#789B90" FontSize="10" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="GPS" Clicked="OnGpsClicked"
                                 BackgroundColor="#10B981" TextColor="#03251C"
