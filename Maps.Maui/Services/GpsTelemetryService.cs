@@ -1,0 +1,142 @@
+using System.Text.Json;
+using Maps.Maui.Models;
+using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Networking;
+using Microsoft.Maui.Storage;
+
+namespace Maps.Maui.Services;
+
+/// <summary>Queues and sends native GPS positions for an active driver trip.</summary>
+public sealed class GpsTelemetryService(NativeGpsService gps, MobileApiClient api)
+{
+    private const int MaxQueued = 720;
+    private static readonly TimeSpan MovingInterval = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan StandingInterval = TimeSpan.FromSeconds(60);
+    private readonly string _queuePath = Path.Combine(FileSystem.AppDataDirectory, "gps-queue.json");
+    private readonly object _sync = new();
+    private readonly List<GpsPositionRequest> _queue = LoadQueue();
+    private Guid? _vehicleId;
+    private Guid? _tripId;
+    private DateTimeOffset _lastQueuedAt = DateTimeOffset.MinValue;
+    private Location? _lastQueuedLocation;
+    private int _flushing;
+
+    public string StatusText { get; private set; } = "GPS telemetrija nije aktivna.";
+    public event EventHandler? StatusChanged;
+
+    public GpsTelemetryService(NativeGpsService gps, MobileApiClient api) : this(gps, api)
+    {
+        gps.LocationChanged += OnLocationChanged;
+        Connectivity.Current.ConnectivityChanged += (_, args) =>
+        {
+            if (args.NetworkAccess == NetworkAccess.Internet) _ = FlushAsync();
+        };
+    }
+
+    public async Task StartFromDriverPortalAsync(CancellationToken token = default)
+    {
+        try
+        {
+            var portal = await api.GetDriverPortalAsync(token);
+            var trip = portal?.Trip;
+            var vehicleId = trip?.VehicleId ?? portal?.Driver?.CurrentVehicleId;
+            var running = trip?.Status is "Active" or "Paused";
+            await SetTripAsync(vehicleId, trip?.Id, running);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"GPS telemetrija: {ex.Message}";
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public async Task SetTripAsync(Guid? vehicleId, Guid? tripId, bool running)
+    {
+        _vehicleId = vehicleId;
+        _tripId = tripId;
+        if (running && vehicleId is not null)
+        {
+            var started = await gps.StartAsync();
+            StatusText = started ? "GPS lokacija se prikuplja za aktivnu turu." : "GPS dozvola nije odobrena.";
+            _ = FlushAsync();
+        }
+        else
+        {
+            StatusText = "Nema aktivne ture · GPS telemetrija je pauzirana.";
+        }
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Stop()
+    {
+        _vehicleId = null;
+        _tripId = null;
+        StatusText = "GPS telemetrija je zaustavljena.";
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnLocationChanged(object? sender, Location location)
+    {
+        if (_vehicleId is not { } vehicleId) return;
+        var now = DateTimeOffset.UtcNow;
+        var speed = location.Speed is { } mps and >= 0 ? mps * 3.6 : (double?)null;
+        var moved = _lastQueuedLocation is null ? double.MaxValue :
+            Location.CalculateDistance(_lastQueuedLocation, location, DistanceUnits.Kilometers) * 1000;
+        var interval = speed is > 3 || moved > 100 ? MovingInterval : StandingInterval;
+        if (now - _lastQueuedAt < interval) return;
+        _lastQueuedAt = now;
+        _lastQueuedLocation = location;
+        var position = new GpsPositionRequest(vehicleId, _tripId, location.Latitude, location.Longitude,
+            location.Accuracy, speed, location.Course is >= 0 ? location.Course : null,
+            location.Timestamp == default ? now : location.Timestamp);
+        lock (_sync)
+        {
+            _queue.Add(position);
+            if (_queue.Count > MaxQueued) _queue.RemoveRange(0, _queue.Count - MaxQueued);
+            SaveQueue();
+        }
+        _ = FlushAsync();
+    }
+
+    public async Task FlushAsync()
+    {
+        if (Interlocked.Exchange(ref _flushing, 1) == 1) return;
+        try
+        {
+            while (true)
+            {
+                GpsPositionRequest? next;
+                lock (_sync) next = _queue.FirstOrDefault();
+                if (next is null) break;
+                try
+                {
+                    await api.SendGpsPositionAsync(next, CancellationToken.None);
+                    lock (_sync) { _queue.Remove(next); SaveQueue(); }
+                    StatusText = _queue.Count == 0 ? "GPS lokacija je sinhronizovana." : $"GPS pozicije na čekanju: {_queue.Count}";
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    StatusText = $"Bez veze · GPS pozicije na čekanju: {_queue.Count}";
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _flushing, 0);
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private List<GpsPositionRequest> LoadQueue()
+    {
+        try { return File.Exists(_queuePath) ? JsonSerializer.Deserialize<List<GpsPositionRequest>>(File.ReadAllText(_queuePath)) ?? [] : []; }
+        catch (Exception) { return []; }
+    }
+
+    private void SaveQueue()
+    {
+        try { File.WriteAllText(_queuePath, JsonSerializer.Serialize(_queue)); }
+        catch (Exception) { }
+    }
+}

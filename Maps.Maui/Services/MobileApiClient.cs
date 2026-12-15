@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Net.Http.Json;
+using Maps.Maui.Models;
 using Maps.Maui.Models;
 
 namespace Maps.Maui.Services;
@@ -51,6 +53,20 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
 
     public Task<DashboardSummary?> GetDashboardAsync(CancellationToken token = default)
         => GetAsync<DashboardSummary>("api/business/dashboard", token);
+
+    public Task<DriverPortalSummary?> GetDriverPortalAsync(CancellationToken token = default)
+        => GetAsync<DriverPortalSummary>("api/driver/portal", token);
+
+    public async Task SendGpsPositionAsync(GpsPositionRequest position, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PostAsJsonAsync(endpoints.CreateUri("api/navigation/gps"), position, Options, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+    }
 
     public Task<JsonElement?> GetTripsAsync(CancellationToken token = default)
         => GetElementAsync("api/business/trips", token);

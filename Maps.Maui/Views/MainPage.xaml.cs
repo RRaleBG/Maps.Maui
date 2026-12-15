@@ -13,6 +13,7 @@ public partial class MainPage : ContentPage
     private readonly MobileServerEndpointService _endpoints = new();
     private readonly MobileSessionStore _sessions = new();
     private readonly NativeGpsService _gps = new();
+    private readonly GpsTelemetryService _telemetry;
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
     private readonly MobileApiClient _api;
@@ -29,6 +30,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
+        _telemetry = new GpsTelemetryService(_gps, _api);
         _offline = new OfflineRoutingService(_endpoints);
         _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _offline);
@@ -144,6 +146,7 @@ public partial class MainPage : ContentPage
     private async void OnLogoutClicked(object sender, EventArgs e)
     {
         _gps.Stop();
+        _telemetry.Stop();
         await _live.StopAsync();
         await _sessions.ClearAsync();
         _session = null;
@@ -298,6 +301,8 @@ public partial class MainPage : ContentPage
         {
             Coordinates.Text = $"{location.Latitude:F6}, {location.Longitude:F6} · ±{location.Accuracy ?? 0:F0} m";
             GpsStatus.Text = "GPS signal primljen";
+            if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+                StatusLabel.Text = _telemetry.StatusText;
             CurrentPin.Location = location;
             UpdateGuidance(location);
         });
