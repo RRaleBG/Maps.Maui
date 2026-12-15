@@ -7,7 +7,10 @@ using Microsoft.Maui.Storage;
 namespace Maps.Maui.Services;
 
 /// <summary>Queues and sends native GPS positions for an active driver trip.</summary>
-public sealed class GpsTelemetryService(NativeGpsService gps, MobileApiClient api)
+public sealed class GpsTelemetryService
+{
+    private readonly NativeGpsService gps;
+    private readonly MobileApiClient api;
 {
     private const int MaxQueued = 720;
     private static readonly TimeSpan MovingInterval = TimeSpan.FromSeconds(10);
@@ -24,8 +27,10 @@ public sealed class GpsTelemetryService(NativeGpsService gps, MobileApiClient ap
     public string StatusText { get; private set; } = "GPS telemetrija nije aktivna.";
     public event EventHandler? StatusChanged;
 
-    public GpsTelemetryService(NativeGpsService gps, MobileApiClient api) : this(gps, api)
+    public GpsTelemetryService(NativeGpsService gps, MobileApiClient api)
     {
+        this.gps = gps;
+        this.api = api;
         gps.LocationChanged += OnLocationChanged;
         Connectivity.Current.ConnectivityChanged += (_, args) =>
         {

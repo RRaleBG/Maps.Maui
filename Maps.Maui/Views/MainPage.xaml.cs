@@ -65,8 +65,8 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        // Keep trip telemetry alive while the native app moves to the background.
         base.OnDisappearing();
-        _gps.Stop();
     }
 
     private async Task LoadLocalStyleAsync()
