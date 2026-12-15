@@ -121,7 +121,6 @@ public partial class MainPage : ContentPage
         {
             await _live.StartAsync();
             StatusLabel.Text = "Povezano · SignalR · Native MapLibre";
-            _ = _telemetry.StartFromDriverPortalAsync();
         }
         catch (Exception ex)
         {

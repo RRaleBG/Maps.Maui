@@ -85,7 +85,7 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         var style = await reader.ReadToEndAsync(token);
         style = style.Replace("__PROMAP_PM_TILES_URL__", new Uri(package.FilePath).AbsoluteUri, StringComparison.Ordinal);
         style = style.Replace("\"glyphs\": \"/fonts/{fontstack}/{range}.pbf\"",
-            "\"glyphs\": \"" + endpoints.CreateUri("fonts/{fontstack}/{range}.pbf").AbsoluteUri + "\"",
+            "\"glyphs\": \"" + endpoints.BaseUrl.TrimEnd('/') + "/fonts/{fontstack}/{range}.pbf" + "\"",
             StringComparison.Ordinal);
         return style;
     }
