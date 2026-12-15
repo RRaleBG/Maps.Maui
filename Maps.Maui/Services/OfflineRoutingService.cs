@@ -1,0 +1,144 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Maps.Maui.Models;
+using ProMapCargo.OfflineRouting;
+
+namespace Maps.Maui.Services;
+
+/// <summary>Native offline routing using the same PMGB graph bundle format as the server.</summary>
+public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    { PropertyNameCaseInsensitive = true };
+    private readonly string _root = Path.Combine(FileSystem.AppDataDirectory, "offline-routing");
+    private readonly string _manifestPath = Path.Combine(FileSystem.AppDataDirectory, "offline-routing", "manifest.json");
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private OfflineRouter? _router;
+    private string? _loadedId;
+
+    public async Task<IReadOnlyList<OfflineRoutingBundleCatalogItem>> GetCatalogAsync(CancellationToken token = default)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        return await http.GetFromJsonAsync<List<OfflineRoutingBundleCatalogItem>>(
+            endpoints.CreateUri("api/offline-routing-bundles"), JsonOptions, token) ?? [];
+    }
+
+    public async Task<IReadOnlyList<InstalledOfflineRoutingBundle>> GetInstalledAsync(CancellationToken token = default)
+    {
+        if (!File.Exists(_manifestPath)) return [];
+        try
+        {
+            await using var stream = File.OpenRead(_manifestPath);
+            var manifest = await JsonSerializer.DeserializeAsync<OfflineRoutingManifest>(stream, JsonOptions, token);
+            return (manifest?.Bundles ?? []).Where(x => File.Exists(x.GraphPath) && File.Exists(x.PlacesPath)).ToArray();
+        }
+        catch (JsonException) { return []; }
+    }
+
+    public async Task<InstalledOfflineRoutingBundle> InstallAsync(
+        OfflineRoutingBundleCatalogItem package, IProgress<double>? progress = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        Directory.CreateDirectory(_root);
+        var folder = Path.Combine(_root, SafeName(package.Id));
+        Directory.CreateDirectory(folder);
+        var graph = Path.Combine(folder, SafeName(package.GraphFileName));
+        var places = Path.Combine(folder, SafeName(package.PlacesFileName));
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
+        await DownloadAsync(http, endpoints.CreateUri(package.GraphDownloadUrl), graph, package.ChecksumSha256,
+            new Progress<double>(p => progress?.Report(p * .85)), token);
+        await DownloadAsync(http, endpoints.CreateUri(package.PlacesDownloadUrl), places, package.PlacesChecksumSha256,
+            new Progress<double>(p => progress?.Report(.85 + p * .15)), token);
+
+        var installed = new InstalledOfflineRoutingBundle(package.Id, package.DisplayName, package.Version, graph, places, DateTime.UtcNow);
+        await _gate.WaitAsync(token);
+        try
+        {
+            var all = (await GetInstalledAsync(token)).Where(x => !string.Equals(x.Id, package.Id, StringComparison.OrdinalIgnoreCase))
+                .Append(installed).ToArray();
+            await File.WriteAllTextAsync(_manifestPath, JsonSerializer.Serialize(new OfflineRoutingManifest(all), JsonOptions), token);
+            _router = null;
+            _loadedId = null;
+        }
+        finally { _gate.Release(); }
+        progress?.Report(1);
+        return installed;
+    }
+
+    public async Task<OfflineRoute?> CalculateAsync(GeoCoordinate start, GeoCoordinate destination,
+        TruckDimensionsRequest? truck = null, CancellationToken token = default)
+    {
+        var installed = await GetInstalledAsync(token);
+        if (installed.Count == 0) return null;
+        var candidate = installed.FirstOrDefault(x => Covers(x, start, destination)) ?? installed[0];
+        await _gate.WaitAsync(token);
+        try
+        {
+            if (_router is null || _loadedId != candidate.Id)
+            {
+                await using var stream = new BufferedStream(File.OpenRead(candidate.GraphPath), 1 << 20);
+                var graph = await Task.Run(() => GraphBundle.Read(stream), token);
+                _router = new OfflineRouter(graph);
+                _loadedId = candidate.Id;
+            }
+
+            var dimensions = truck is null
+                ? new TruckDimensions(4.0, 2.55, 16.5, 40)
+                : new TruckDimensions(truck.HeightMeters, truck.WidthMeters, truck.LengthMeters, truck.WeightTons);
+            return await Task.Run(() => _router.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, dimensions), token);
+        }
+        finally { _gate.Release(); }
+    }
+
+    private static bool Covers(InstalledOfflineRoutingBundle bundle, GeoCoordinate start, GeoCoordinate end)
+    {
+        try
+        {
+            using var stream = File.OpenRead(bundle.GraphPath);
+            var h = GraphBundle.ReadHeader(stream);
+            return h.Contains(start.Lat, start.Lon) && h.Contains(end.Lat, end.Lon);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or EndOfStreamException) { return false; }
+    }
+
+    private static async Task DownloadAsync(HttpClient http, Uri uri, string path, string? checksum,
+        IProgress<double>? progress, CancellationToken token)
+    {
+        var temp = path + ".part";
+        using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength ?? 0L;
+        await using (var source = await response.Content.ReadAsStreamAsync(token))
+        await using (var target = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true))
+        {
+            var buffer = new byte[131072];
+            long done = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, token)) > 0)
+            {
+                await target.WriteAsync(buffer.AsMemory(0, read), token);
+                done += read;
+                if (total > 0) progress?.Report((double)done / total);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(checksum))
+        {
+            await using var file = File.OpenRead(temp);
+            var actual = Convert.ToHexString(await SHA256.HashDataAsync(file, token));
+            if (!actual.Equals(checksum, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(temp);
+                throw new InvalidDataException($"SHA-256 provera paketa nije uspela: {Path.GetFileName(path)}.");
+            }
+        }
+        File.Move(temp, path, true);
+    }
+
+    private static string SafeName(string value)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var safe = new string(value.Where(c => !invalid.Contains(c) && c != '/' && c != '\\').ToArray());
+        if (string.IsNullOrWhiteSpace(safe) || safe is "." or "..") throw new InvalidDataException("Neispravan ID offline paketa.");
+        return safe;
+    }
+}
