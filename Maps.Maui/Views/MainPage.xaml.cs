@@ -167,7 +167,18 @@ public partial class MainPage : ContentPage
             _truckBanCalendar = TruckBanSummaryService.LoadSaved();
         }
 
-        _truckBanSummary = TruckBanSummaryService.Build(_truckBanCalendar, DateTimeOffset.Now);
+        var truckWeight = 40m;
+        if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+        {
+            try
+            {
+                var portal = await _api.GetDriverPortalAsync();
+                if (portal?.Trip?.TruckProfile is { GrossWeightTons: > 0 } profile)
+                    truckWeight = profile.GrossWeightTons;
+            }
+            catch (Exception) { }
+        }
+        _truckBanSummary = TruckBanSummaryService.Build(_truckBanCalendar, DateTimeOffset.Now, truckWeight);
         TruckBanLabel.Text = _truckBanSummary.Summary;
         TruckBanLabel.TextColor = _truckBanSummary.ActiveNow ? Color.FromArgb("#FCA5A5") : Color.FromArgb("#A7C8BE");
     }

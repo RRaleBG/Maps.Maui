@@ -67,7 +67,7 @@ public static class TruckBanSummaryService
 
         var detailText = details.Count == 0
             ? "Nema potvrđenih zabrana za danas i naredna dva dana."
-            : string.Join("\n", details) + "\n\nVreme je lokalno za svaku državu.";
+            : string.Join("\n", details) + "\n\nVreme je lokalno za svaku državu. Informativni prikaz; zabrane se još ne koriste za automatsko izbegavanje u kalkulaciji rute.";
 
         if (active.Count > 0) return new Result("U toku: " + string.Join(", ", active), $"U toku: {active.Count}", true, detailText);
         if (today.Count > 0) return new Result("Danas: " + string.Join(", ", today), $"Danas: {today.Count}", false, detailText);
