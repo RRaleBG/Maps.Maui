@@ -98,6 +98,8 @@
                                 BackgroundColor="#10B981" TextColor="#03251C"
                                 VerticalOptions="Center" />
                     </Grid>
+                    <Label x:Name="DashboardSummaryLabel" Text="Operativni pregled se učitava…" TextColor="#A7C8BE"
+                           FontSize="12" LineBreakMode="WordWrap" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Entry x:Name="DestinationEntry" Grid.ColumnSpan="2" Placeholder="Odredište (grad, adresa ili POI)"
                                TextColor="#F0FDF4" PlaceholderColor="#789B90" BackgroundColor="#16483B" />
