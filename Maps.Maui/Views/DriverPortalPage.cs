@@ -160,9 +160,11 @@ public sealed class DriverPortalPage : ContentPage
             footer.Children.Add(incident);
             _content.Children.Add(footer);
             _content.Children.Add(MakeButton("Novi trošak / račun", async () => await AddExpenseAsync(portal)));
+            var pendingExpenses = await _expenses.GetPendingCountAsync();
+            var pendingActions = await _driverActions.GetPendingCountAsync();
             _status.Text = (offline ? "Bez veze · sačuvani podaci · " : $"Osveženo {DateTime.Now:HH:mm}") +
-                (_expenses.PendingCount > 0 ? $" · Troškovi na čekanju: {_expenses.PendingCount}" : string.Empty) +
-                (_driverActions.PendingCount > 0 ? $" · Radnje stanica na čekanju: {_driverActions.PendingCount}" : string.Empty);
+                (pendingExpenses > 0 ? $" · Troškovi na čekanju: {pendingExpenses}" : string.Empty) +
+                (pendingActions > 0 ? $" · Radnje stanica na čekanju: {pendingActions}" : string.Empty);
         }
         catch (Exception ex)
         {
@@ -409,18 +411,7 @@ public sealed class DriverPortalPage : ContentPage
 
     private async Task ShowHistoryAsync()
     {
-        try
-        {
-            var history = await _api.GetDriverHistoryAsync();
-            IReadOnlyList<NativeDataRow> rows = [];
-            if (history is { ValueKind: JsonValueKind.Object } historyObject &&
-                historyObject.TryGetProperty("items", out var items))
-                rows = NativeDataListPage.FromJson(items);
-            else if (history is { } historyValue)
-                rows = NativeDataListPage.FromJson(historyValue);
-            await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Istorija vožnji", rows)));
-        }
-        catch (Exception ex) { await DisplayAlert("Istorija", ex.Message, "Zatvori"); }
+        await Navigation.PushModalAsync(new NavigationPage(new DriverHistoryPage(_api)));
     }
 
     private async Task ReportIncidentAsync()
