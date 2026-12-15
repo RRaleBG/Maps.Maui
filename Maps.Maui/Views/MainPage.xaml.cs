@@ -33,6 +33,9 @@ public partial class MainPage : ContentPage
     private int _nextGuidanceIndex;
     private int _lastAnnouncedManeuver = -1;
     private bool _arrivalAnnounced;
+    private Location? _routeDestination;
+    private int _offRouteCount;
+    private bool _rerouting;
     private bool _initialized;
 
     public MainPage()
@@ -291,6 +294,8 @@ public partial class MainPage : ContentPage
             FocusRoute(route.Points, route.DistanceMeters);
             CurrentPin.Location = current;
             DestinationPin.Location = destination!;
+            _routeDestination = destination;
+            _offRouteCount = 0;
             _guidanceSteps = route.Maneuvers;
             _speedLimits = route.SpeedLimits;
             _routePoints = route.Points;
@@ -466,6 +471,7 @@ public partial class MainPage : ContentPage
             CurrentPin.Location = location;
             UpdateGuidance(location);
             UpdateSpeedLimit(location);
+            _ = CheckOffRouteAsync(location);
         });
     }
 
@@ -488,6 +494,50 @@ public partial class MainPage : ContentPage
             _ => 11.0
         };
         handler.Controller.FlyTo(centerLat, centerLon, zoom, bearing: 0, pitch: 0, durationMs: 1000);
+    }
+
+    private async Task CheckOffRouteAsync(Location location)
+    {
+        if (_routeDestination is null || _routePoints.Count < 2 || _rerouting) return;
+
+        var nearest = double.MaxValue;
+        foreach (var point in _routePoints)
+        {
+            var distance = DistanceMeters(location.Latitude, location.Longitude, point.Latitude, point.Longitude);
+            if (distance < nearest) nearest = distance;
+        }
+
+        if (nearest > 150) _offRouteCount++;
+        else _offRouteCount = 0;
+        if (_offRouteCount < 3) return;
+
+        _rerouting = true;
+        _offRouteCount = 0;
+        StatusLabel.Text = "Van rute · tražim novu kamionsku rutu…";
+        try
+        {
+            var route = await _routing.CalculateAsync(location, _routeDestination);
+            _routePoints = route.Points;
+            _guidanceSteps = route.Maneuvers;
+            _speedLimits = route.SpeedLimits;
+            _nextGuidanceIndex = 0;
+            _lastAnnouncedManeuver = -1;
+            _arrivalAnnounced = false;
+            RouteLine.Geopath.Clear();
+            foreach (var point in route.Points) RouteLine.Geopath.Add(point);
+            FocusRoute(route.Points, route.DistanceMeters);
+            UpdateGuidance(location);
+            UpdateSpeedLimit(location);
+            StatusLabel.Text = $"Nova ruta · {route.Engine} · {route.DistanceMeters / 1000:0.0} km";
+            if (!string.IsNullOrWhiteSpace(route.Warning))
+                await DisplayAlert("Ponovno rutiranje", route.Warning, "U redu");
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = "Ponovno rutiranje nije uspelo.";
+            await DisplayAlert("Navigacija", ex.Message, "U redu");
+        }
+        finally { _rerouting = false; }
     }
 
     private void UpdateSpeedLimit(Location location)
