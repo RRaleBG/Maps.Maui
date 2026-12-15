@@ -298,6 +298,7 @@ public partial class MainPage : ContentPage
             _lastAnnouncedManeuver = -1;
             _arrivalAnnounced = false;
             UpdateGuidance(current);
+            UpdateSpeedLimit(current);
             if (_guidanceSteps.Count == 0)
             {
                 GuidanceLabel.Text = "Ruta je izračunata. Detaljna manevarska uputstva nisu dostupna.";
