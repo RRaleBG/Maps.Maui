@@ -70,8 +70,11 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<DriverTripHistory?> GetDriverHistoryDetailsAsync(CancellationToken token = default)
         => GetAsync<DriverTripHistory>("api/driver/history", token);
 
-    public Task<JsonElement?> GetDriverProfileAsync(CancellationToken token = default)
-        => GetElementAsync("api/driver/profile", token);
+    public Task<DriverProfile?> GetDriverProfileAsync(CancellationToken token = default)
+        => GetAsync<DriverProfile>("api/driver/profile", token);
+
+    public Task<List<DriverMessage>?> GetDriverMessagesAsync(CancellationToken token = default)
+        => GetAsync<List<DriverMessage>>("api/driver/messages", token);
 
     public Task<DriverProfile?> GetDriverProfileDetailsAsync(CancellationToken token = default)
         => GetAsync<DriverProfile>("api/driver/profile", token);
