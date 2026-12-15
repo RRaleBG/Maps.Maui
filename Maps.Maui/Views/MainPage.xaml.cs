@@ -67,7 +67,6 @@ public partial class MainPage : ContentPage
         _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _offline, _api);
         _live = new LiveConnectionService(_endpoints, _sessions);
-        ServerEntry.Text = _endpoints.BaseUrl;
         _gps.LocationChanged += OnLocationChanged;
         _live.NotificationReceived += (_, message) =>
             MainThread.BeginInvokeOnMainThread(() => StatusLabel.Text = message);
@@ -86,7 +85,12 @@ public partial class MainPage : ContentPage
         try
         {
             _session = await _sessions.GetAsync();
-            if (_session is null) return;
+            if (_session is null)
+            {
+                var window = Application.Current?.Windows.FirstOrDefault();
+                if (window is not null) window.Page = new LoginPage();
+                return;
+            }
 
             // A valid refresh token must survive an app restart even when the short-lived
             // access token expired while the app was closed.
@@ -319,9 +323,8 @@ public partial class MainPage : ContentPage
         await _live.StopAsync();
         await _sessions.ClearAsync();
         _session = null;
-        AppPanel.IsVisible = false;
-        LoginPanel.IsVisible = true;
-        StatusLabel.Text = "Odjavljeni ste.";
+        var window = Application.Current?.Windows.FirstOrDefault();
+        if (window is not null) window.Page = new LoginPage();
     }
 
     private async void OnGpsClicked(object sender, EventArgs e)

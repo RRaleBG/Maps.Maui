@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="Maps.Maui.Views.LoginPage"
+ xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+ xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ Title="Prijava" BackgroundColor="#061B17" Shell.NavBarIsVisible="False">
+ <ScrollView>
+  <VerticalStackLayout Padding="26,52,26,32" Spacing="22" MaximumWidthRequest="480" HorizontalOptions="Center">
+   <VerticalStackLayout Spacing="8">
+    <Label Text="PROMAP CARGO" TextColor="#5EEAD4" CharacterSpacing="3" FontAttributes="Bold" FontSize="13" HorizontalTextAlignment="Center"/>
+    <Label Text="Mobilna aplikacija" TextColor="#F0FDF4" FontSize="30" FontAttributes="Bold" HorizontalTextAlignment="Center"/>
+    <Label Text="Prijavite se svojim nalogom" TextColor="#A7C8BE" HorizontalTextAlignment="Center"/>
+   </VerticalStackLayout>
+   <Border BackgroundColor="#082720" Stroke="#31594D" Padding="20">
+    <VerticalStackLayout Spacing="14">
+     <Label Text="Server" TextColor="#D1FAE5" FontAttributes="Bold"/>
+     <Entry x:Name="ServerEntry" Keyboard="Url" TextColor="#F0FDF4" Placeholder="https://server/"/>
+     <Button Text="Proveri vezu" Clicked="OnCheckServerClicked" BackgroundColor="#16483B" TextColor="#D1FAE5"/>
+     <Label x:Name="ConnectionStatus" Text="Veza nije proverena." TextColor="#A7C8BE" FontSize="12"/>
+     <BoxView HeightRequest="1" BackgroundColor="#31594D"/>
+     <Label Text="E-pošta" TextColor="#D1FAE5" FontAttributes="Bold"/>
+     <Entry x:Name="EmailEntry" Keyboard="Email" Placeholder="ime@firma.rs" TextColor="#F0FDF4"/>
+     <Label Text="Lozinka" TextColor="#D1FAE5" FontAttributes="Bold"/>
+     <Entry x:Name="PasswordEntry" IsPassword="True" Placeholder="Lozinka" TextColor="#F0FDF4"/>
+     <Label x:Name="LoginError" TextColor="#FCA5A5" IsVisible="False"/>
+     <Button x:Name="LoginButton" Text="Prijavi se" Clicked="OnLoginClicked" BackgroundColor="#10B981" TextColor="#03251C" FontAttributes="Bold" HeightRequest="50"/>
+     <ActivityIndicator x:Name="LoginBusy" IsRunning="False" IsVisible="False" Color="#5EEAD4"/>
+    </VerticalStackLayout>
+   </Border>
+   <Label Text="Native .NET MAUI · MapLibre · GPS · Offline navigacija" TextColor="#789B90" FontSize="11" HorizontalTextAlignment="Center"/>
+  </VerticalStackLayout>
+ </ScrollView>
+</ContentPage>
