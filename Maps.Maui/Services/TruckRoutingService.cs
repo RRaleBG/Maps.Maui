@@ -1,0 +1,81 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Maps.Maui.Models;
+
+namespace Maps.Maui.Services;
+
+public sealed record TruckRouteResult(
+    IReadOnlyList<Location> Points, double DistanceMeters, double DurationSeconds, string Engine, string? Warning);
+
+/// <summary>Online truck-aware API first; installed PMGB package is the offline fallback.</summary>
+public sealed class TruckRoutingService(
+    MobileServerEndpointService endpoints,
+    MobileSessionStore sessions,
+    OfflineRoutingService offline)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly TruckDimensionsRequest DefaultTruck = new(40, 4.0, 2.55, 16.5, 10, 5);
+
+    public async Task<IReadOnlyList<GeocodeResult>> SearchAsync(string query, Location? near = null, CancellationToken token = default)
+    {
+        var suffix = near is null ? "" :
+            $"&lat={near.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&lon={near.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var url = endpoints.CreateUri($"api/geocode?q={Uri.EscapeDataString(query)}&limit=8{suffix}");
+        return await http.GetFromJsonAsync<List<GeocodeResult>>(url, JsonOptions, token) ?? [];
+    }
+
+    public async Task<TruckRouteResult> CalculateAsync(Location start, Location destination, CancellationToken token = default)
+    {
+        var request = new TruckRouteRequest(
+            new GeoCoordinate(start.Latitude, start.Longitude),
+            new GeoCoordinate(destination.Latitude, destination.Longitude),
+            "truck", true, DefaultTruck);
+
+        try
+        {
+            var session = await sessions.GetAsync();
+            if (session is null) throw new InvalidOperationException("Niste prijavljeni.");
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(150) };
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            using var response = await http.PostAsJsonAsync(endpoints.CreateUri("api/routing/route"), request, JsonOptions, token);
+            var body = await response.Content.ReadAsStringAsync(token);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException(body, null, response.StatusCode);
+
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            var routes = root.GetProperty("routes");
+            if (routes.GetArrayLength() == 0) throw new InvalidOperationException("Server nije pronašao kamionsku rutu.");
+            var selected = root.TryGetProperty("selectedRouteIndex", out var index) ? index.GetInt32() : 0;
+            var route = routes[Math.Clamp(selected, 0, routes.GetArrayLength() - 1)];
+            var geometry = route.GetProperty("geometry");
+            var coords = geometry.GetProperty("coordinates");
+            var points = new List<Location>();
+            foreach (var point in coords.EnumerateArray())
+            {
+                if (point.GetArrayLength() >= 2)
+                    points.Add(new Location(point[1].GetDouble(), point[0].GetDouble()));
+            }
+            if (points.Count < 2) throw new InvalidDataException("Server je vratio neispravnu geometriju rute.");
+            return new TruckRouteResult(points,
+                route.TryGetProperty("distance", out var distance) ? distance.GetDouble() : 0,
+                route.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
+                "PostGIS / OSRM server", null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            var offlineRoute = await offline.CalculateAsync(
+                new GeoCoordinate(start.Latitude, start.Longitude),
+                new GeoCoordinate(destination.Latitude, destination.Longitude),
+                DefaultTruck, token);
+            if (offlineRoute is null) throw new InvalidOperationException(
+                "Online server nije dostupan, a instalirani offline region ne pokriva celu rutu. Preuzmite odgovarajući region u Offline mapama.", ex);
+            return new TruckRouteResult(
+                offlineRoute.Points.Select(p => new Location(p.Lat, p.Lon)).ToArray(),
+                offlineRoute.DistanceMeters, offlineRoute.DurationSeconds, "Native offline CH router",
+                "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.");
+        }
+    }
+}

@@ -12,7 +12,7 @@ public partial class MainPage : ContentPage
     private readonly NativeGpsService _gps = new();
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
-    private readonly MobileApiClient _api;
+    private readonly MobileApiClient _api;\n    private readonly OfflineRoutingService _offline;\n    private readonly TruckRoutingService _routing;
     private MobileLoginResponse? _session;
     private bool _initialized;
 
@@ -20,7 +20,7 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
-        _api = new MobileApiClient(_endpoints, _sessions);
+        _api = new MobileApiClient(_endpoints, _sessions);\n        _offline = new OfflineRoutingService(_endpoints);\n        _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
         _gps.LocationChanged += OnLocationChanged;
@@ -151,6 +151,59 @@ public partial class MainPage : ContentPage
             GpsStatus.Text = "GPS nije dostupan";
             StatusLabel.Text = ex.Message;
         }
+    }
+
+    private async void OnCalculateRouteClicked(object sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(DestinationEntry.Text))
+        {
+            await DisplayAlert("Navigacija", "Unesite odredište.", "U redu");
+            return;
+        }
+        try
+        {
+            var current = _gps.LastLocation ?? await Geolocation.Default.GetLocationAsync(
+                new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)));
+            if (current is null) throw new InvalidOperationException("GPS lokacija nije dostupna.");
+            var places = await _routing.SearchAsync(DestinationEntry.Text.Trim(), current);
+            if (places.Count == 0) throw new InvalidOperationException("Odredište nije pronađeno.");
+            var selected = places[0];
+            var destination = new Location(selected.Lat, selected.Lon);
+            var route = await _routing.CalculateAsync(current, destination);
+            RouteLine.Geopath.Clear();
+            foreach (var point in route.Points) RouteLine.Geopath.Add(point);
+            CurrentPin.Location = current;
+            DestinationPin.Location = destination;
+            StatusLabel.Text = $"{route.Engine} · {route.DistanceMeters / 1000:0.0} km · {route.DurationSeconds / 3600:0.0} h";
+            if (!string.IsNullOrWhiteSpace(route.Warning))
+                await DisplayAlert("Ruta", route.Warning, "U redu");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Navigacija", ex.Message, "U redu");
+        }
+    }
+
+    private async void OnOfflineMapsClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var catalog = await _offline.GetCatalogAsync();
+            if (catalog.Count == 0)
+            {
+                await DisplayAlert("Offline rutiranje", "Server trenutno nema objavljene offline routing pakete.", "U redu");
+                return;
+            }
+            var installed = await _offline.GetInstalledAsync();
+            var labels = catalog.Select(x => $"{x.DisplayName} · {(installed.Any(i => i.Id == x.Id) ? "Instalirano" : $"{(x.GraphSizeBytes + x.PlacesSizeBytes) / 1024d / 1024d:0} MB")}").ToArray();
+            var choice = await DisplayActionSheet("Offline regioni za rutiranje", "Otkaži", null, labels);
+            var index = Array.IndexOf(labels, choice);
+            if (index < 0) return;
+            var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje {catalog[index].DisplayName}: {p:P0}");
+            await _offline.InstallAsync(catalog[index], progress);
+            await DisplayAlert("Offline rutiranje", $"{catalog[index].DisplayName} je instaliran. Rute se mogu računati bez interneta u pokrivenom regionu.", "U redu");
+        }
+        catch (Exception ex) { await DisplayAlert("Offline rutiranje", ex.Message, "U redu"); }
     }
 
     private async void OnTripsClicked(object sender, EventArgs e)

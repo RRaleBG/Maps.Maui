@@ -34,11 +34,11 @@ public sealed record GeoCoordinate(
     [property: JsonPropertyName("lon")] double Lon);
 
 public sealed record TruckDimensionsRequest(
-    [property: JsonPropertyName("weightTons")] double WeightTons,
-    [property: JsonPropertyName("heightMeters")] double HeightMeters,
-    [property: JsonPropertyName("widthMeters")] double WidthMeters,
-    [property: JsonPropertyName("lengthMeters")] double LengthMeters,
-    [property: JsonPropertyName("axleLoadTons")] double AxleLoadTons = 10,
+    [property: JsonPropertyName("grossWeightT")] double WeightTons,
+    [property: JsonPropertyName("heightM")] double HeightMeters,
+    [property: JsonPropertyName("widthM")] double WidthMeters,
+    [property: JsonPropertyName("lengthM")] double LengthMeters,
+    [property: JsonPropertyName("axleLoadT")] double AxleLoadTons = 10,
     [property: JsonPropertyName("axles")] int Axles = 5);
 
 public sealed record TruckRouteRequest(

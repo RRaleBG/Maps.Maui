@@ -96,6 +96,16 @@
                                 VerticalOptions="Center" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
+                        <Entry x:Name="DestinationEntry" Grid.ColumnSpan="2" Placeholder="Odredište (grad, adresa ili POI)"
+                               TextColor="#F0FDF4" PlaceholderColor="#789B90" BackgroundColor="#16483B" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
+                        <Button Text="Izračunaj kamionsku rutu" Clicked="OnCalculateRouteClicked"
+                                BackgroundColor="#10B981" TextColor="#03251C" FontAttributes="Bold" />
+                        <Button Grid.Column="1" Text="Offline mape" Clicked="OnOfflineMapsClicked"
+                                BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Button Text="Moje ture" Clicked="OnTripsClicked" BackgroundColor="#16483B"
                                 TextColor="#D1FAE5" />
                         <Button Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
