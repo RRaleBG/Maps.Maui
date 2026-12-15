@@ -42,12 +42,12 @@ public sealed class EesPage : ContentPage
                 var drivers = await _api.GetEesDriversAsync();
                 foreach (var driver in drivers.OrderByDescending(x => x.Score).ThenBy(x => x.DriverName))
                 {
-                    var level = Level(driver.Level);
+                    var driverLevel = Level(driver.Level);
                     AddCard(driver.DriverName,
                         $"{driver.UsedDays}/90 dana iskorišćeno · preostalo {driver.RemainingDays} · skor {driver.Score}/100\n" +
                         (driver.InSchengenNow ? "Trenutno u Šengenu" : "Trenutno van Šengena") +
                         (driver.CanStayUntil is { } until ? $" · može ostati do {Format(until)}" : string.Empty),
-                        level.Color);
+                        driverLevel.Color);
                 }
                 _status.Text = $"Vozači: {drivers.Count} · osveženo {DateTime.Now:HH:mm}";
                 return;

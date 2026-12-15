@@ -45,6 +45,7 @@ public partial class MainPage : ContentPage
     private string? _routeGoods;
     private DateTimeOffset _lastFollowCameraAt = DateTimeOffset.MinValue;
     private bool _initialized;
+    private CancellationTokenSource? _speechCancellation;
 
     public MainPage()
     {

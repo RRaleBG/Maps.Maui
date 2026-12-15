@@ -102,7 +102,7 @@ public sealed class NewTripPage : ContentPage
                 })
                 .OrderBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
             _drivers = [new DriverOption(null, "Bez vozača — dodeliti kasnije"), .. options];
-            _driver.ItemsSource = _drivers;
+            _driver.ItemsSource = _drivers.ToList();
             _driver.SelectedIndex = options.Count == 1 ? 1 : 0;
         }
         catch (Exception ex)
@@ -154,8 +154,8 @@ public sealed class NewTripPage : ContentPage
             _status.Text = "Izaberite utovar i istovar iz rezultata pretrage.";
             return;
         }
-        var loadingAt = new DateTimeOffset(DateTime.SpecifyKind(_loadingDate.Date + _loadingTime.Time, DateTimeKind.Local));
-        var unloadingAt = new DateTimeOffset(DateTime.SpecifyKind(_unloadingDate.Date + _unloadingTime.Time, DateTimeKind.Local));
+        var loadingAt = new DateTimeOffset(DateTime.SpecifyKind(_loadingDate.Date!.Value + _loadingTime.Time, DateTimeKind.Local));
+        var unloadingAt = new DateTimeOffset(DateTime.SpecifyKind(_unloadingDate.Date!.Value + _unloadingTime.Time, DateTimeKind.Local));
         if (unloadingAt <= loadingAt)
         {
             _status.Text = "Istovar mora biti posle utovara.";

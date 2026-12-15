@@ -39,16 +39,11 @@ public sealed class DispatchChatPage : ContentPage
 
         var layout = new Grid
         {
-            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
-            Children =
-            {
-                new HorizontalStackLayout { Children = { new Label { Text = "Razgovor sa dispečerom", TextColor = Color.FromArgb("#F0FDF4"), FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center }, refresh } },
-                new ScrollView { Content = _messages },
-                new VerticalStackLayout { Children = { _status, composer }, Spacing = 4 }
-            }
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) }
         };
-        Grid.SetRow(layout.Children[1], 1);
-        Grid.SetRow(layout.Children[2], 2);
+        layout.Add(new HorizontalStackLayout { Children = { new Label { Text = "Razgovor sa dispečerom", TextColor = Color.FromArgb("#F0FDF4"), FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center }, refresh } }, 0, 0);
+        layout.Add(new ScrollView { Content = _messages }, 0, 1);
+        layout.Add(new VerticalStackLayout { Children = { _status, composer }, Spacing = 4 }, 0, 2);
         Content = layout;
         ToolbarItems.Add(new ToolbarItem("Osveži", null, async () => await LoadAsync()));
         if (_dispatchMode)
@@ -145,7 +140,7 @@ public sealed class DispatchChatPage : ContentPage
                         BorderColor = Color.FromArgb("#31594D"),
                         BorderWidth = 1,
                         CornerRadius = 12,
-                        HorizontalTextAlignment = TextAlignment.Start
+                        Padding = new Thickness(12, 8)
                     };
                     button.Clicked += async (_, _) =>
                     {

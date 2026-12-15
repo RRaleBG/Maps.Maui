@@ -63,7 +63,7 @@ public sealed class ManagePage : ContentPage
                     BackgroundColor = Color.FromArgb("#102D26"),
                     TextColor = item.Badge is "Na čekanju" or "Zaključan" or "Neaktivan" ? Color.FromArgb("#FDE68A") : Color.FromArgb("#F0FDF4"),
                     BorderColor = Color.FromArgb("#31594D"), BorderWidth = 1, CornerRadius = 12,
-                    Padding = 12, FontSize = 13, HorizontalTextAlignment = TextAlignment.Start
+                    Padding = 12, FontSize = 13
                 };
                 button.Clicked += async (_, _) => await ActAsync(mode, item);
                 _content.Children.Add(button);
