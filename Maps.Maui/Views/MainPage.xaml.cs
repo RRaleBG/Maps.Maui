@@ -71,6 +71,8 @@ public partial class MainPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        VoiceGuidanceSwitch.IsToggled = Preferences.Default.Get("promap_voice_guidance", true);
+        FollowGpsSwitch.IsToggled = Preferences.Default.Get("promap_follow_gps", true);
         if (_initialized) return;
         _initialized = true;
         await LoadLocalStyleAsync();
@@ -440,6 +442,11 @@ public partial class MainPage : ContentPage
     private async void OnExpensesClicked(object sender, EventArgs e)
     {
         await Navigation.PushModalAsync(new NavigationPage(new ExpensesPage(_api, _expenses)));
+    }
+
+    private async void OnSettingsClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushModalAsync(new NavigationPage(new SettingsPage(_endpoints)));
     }
 
     private async void OnManageClicked(object sender, EventArgs e)
