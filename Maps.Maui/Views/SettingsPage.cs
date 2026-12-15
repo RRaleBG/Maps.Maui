@@ -72,7 +72,7 @@ public sealed class SettingsPage : ContentPage
             }
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            using var response = await client.GetAsync(_endpoints.CreateUri("api/health"));
+            using var response = await client.GetAsync(_endpoints.CreateUri("api/map-packages"));
             _status.Text = response.IsSuccessStatusCode
                 ? $"Server odgovara ({watch.ElapsedMilliseconds} ms)."
                 : $"Server je odgovorio: HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
