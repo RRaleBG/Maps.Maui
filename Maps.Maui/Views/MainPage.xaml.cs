@@ -249,10 +249,11 @@ public partial class MainPage : ContentPage
         }
         try
         {
+            var gpsStarted = _gps.IsRunning || await _gps.StartAsync();
+            if (!gpsStarted) throw new InvalidOperationException("Dozvola za GPS nije odobrena.");
             var current = _gps.LastLocation ?? await Geolocation.Default.GetLocationAsync(
                 new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)));
             if (current is null) throw new InvalidOperationException("GPS lokacija nije dostupna.");
-            GeocodeResult? selected = null;
             Location? destination = null;
             if (TryParseCoordinates(DestinationEntry.Text, out var coordinate))
             {
@@ -268,7 +269,7 @@ public partial class MainPage : ContentPage
                     await DisplayActionSheet("Izaberite odredište", "Otkaži", null, labels);
                 var index = Array.IndexOf(labels, choice);
                 if (index < 0) return;
-                selected = places[index];
+                var selected = places[index];
                 destination = new Location(selected.Lat, selected.Lon);
             }
             var route = await _routing.CalculateAsync(current, destination!);
