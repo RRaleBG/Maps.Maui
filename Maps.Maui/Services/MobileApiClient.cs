@@ -227,6 +227,18 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> SendChatAsync(string message, CancellationToken token = default)
         => PostElementAsync("api/chat/me", new { text = message }, token);
 
+    public Task<JsonElement?> GetChatThreadsAsync(CancellationToken token = default)
+        => GetElementAsync("api/chat/threads", token);
+
+    public Task<JsonElement?> GetDriverConversationAsync(Guid driverId, CancellationToken token = default)
+        => GetElementAsync($"api/chat/drivers/{driverId:D}", token);
+
+    public Task<JsonElement?> SendToDriverAsync(Guid driverId, string message, CancellationToken token = default)
+        => PostElementAsync($"api/chat/drivers/{driverId:D}", new { text = message }, token);
+
+    public Task MarkDriverChatReadAsync(Guid driverId, CancellationToken token = default)
+        => PostElementAsync($"api/chat/drivers/{driverId:D}/read", new { }, token);
+
     public async Task MarkChatReadAsync(CancellationToken token = default)
     {
         await PostElementAsync("api/chat/me/read", new { }, token);
