@@ -20,6 +20,7 @@ public sealed class PrivateMessagesPage : ContentPage
     private readonly Button _back = new() { Text = "‹ Nazad", IsVisible = false, BackgroundColor = Colors.Transparent, TextColor = Color.FromArgb("#5EEAD4"), Padding = new Thickness(8, 4) };
     private readonly Label _title = new() { Text = "Poruke", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#F0FDF4"), VerticalTextAlignment = TextAlignment.Center };
     private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
+    private readonly Grid _composerBar = new();
     private List<MessageContact> _contacts = [];
     private List<DirectMessage> _messages = [];
     private MessageContact? _openContact;
@@ -77,22 +78,21 @@ public sealed class PrivateMessagesPage : ContentPage
             Padding = new Thickness(12, 8),
             Children = { _back, _title }
         };
-        var composerBar = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto) },
-            ColumnSpacing = 6,
-            Padding = new Thickness(10)
-        };
+        _composerBar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        _composerBar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        _composerBar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        _composerBar.ColumnSpacing = 6;
+        _composerBar.Padding = new Thickness(10);
         var attach = new Button { Text = "＋", BackgroundColor = Color.FromArgb("#16483B"), TextColor = Color.FromArgb("#D1FAE5"), WidthRequest = 42 };
         var send = new Button { Text = "Pošalji", BackgroundColor = Color.FromArgb("#10B981"), TextColor = Color.FromArgb("#03251C"), FontAttributes = FontAttributes.Bold };
         attach.Clicked += async (_, _) => await SendFileAsync();
         send.Clicked += async (_, _) => await SendAsync();
-        composerBar.Children.Add(_composer);
-        composerBar.Children.Add(attach);
-        composerBar.Children.Add(send);
+        _composerBar.Children.Add(_composer);
+        _composerBar.Children.Add(attach);
+        _composerBar.Children.Add(send);
         Grid.SetColumn(attach, 1);
         Grid.SetColumn(send, 2);
-        var footer = new VerticalStackLayout { Spacing = 2, Children = { _status, composerBar } };
+        var footer = new VerticalStackLayout { Spacing = 2, Children = { _status, _composerBar } };
 
         var layout = new Grid
         {
@@ -128,7 +128,7 @@ public sealed class PrivateMessagesPage : ContentPage
         _openContact = null;
         _title.Text = "Poruke";
         _back.IsVisible = false;
-        _composer.IsVisible = false;
+        _composerBar.IsVisible = false;
         _body.Content = _contactsView;
     }
 
@@ -136,7 +136,7 @@ public sealed class PrivateMessagesPage : ContentPage
     {
         _title.Text = _openContact?.Name ?? "Razgovor";
         _back.IsVisible = true;
-        _composer.IsVisible = true;
+        _composerBar.IsVisible = true;
         _body.Content = _conversationScroll;
     }
 
