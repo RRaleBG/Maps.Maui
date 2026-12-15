@@ -14,7 +14,6 @@
             x:Name="Map"
             AttributionControlPosition="BottomLeft"
             GpsControlPosition="TopRight"
-            GpsFollowZoom="15"
             MyLocationEnabled="False"
             NavigationControlPosition="TopRight"
             ShowAttributionControl="True"
