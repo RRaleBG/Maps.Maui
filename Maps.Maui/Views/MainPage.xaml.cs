@@ -141,6 +141,7 @@ public partial class MainPage : ContentPage
         NewTripButton.IsVisible = _session?.User.Roles?.Any(role =>
             role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
             role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
+        ExpensesButton.IsVisible = _session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true;
         Map.MyLocationEnabled = true;
         try
         {
@@ -426,6 +427,11 @@ public partial class MainPage : ContentPage
             return;
         }
         await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+    }
+
+    private async void OnExpensesClicked(object sender, EventArgs e)
+    {
+        await Navigation.PushModalAsync(new NavigationPage(new ExpensesPage(_api, _expenses)));
     }
 
     private async void OnNewTripClicked(object sender, EventArgs e)

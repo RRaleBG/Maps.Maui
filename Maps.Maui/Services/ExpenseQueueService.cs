@@ -24,6 +24,22 @@ public sealed class ExpenseQueueService
 
     public int PendingCount => Directory.Exists(_folder) ? Directory.GetFiles(_folder, "*.json").Length : 0;
 
+    public IReadOnlyList<DriverExpenseDraft> GetPendingDrafts()
+    {
+        if (!Directory.Exists(_folder)) return [];
+        var drafts = new List<DriverExpenseDraft>();
+        foreach (var path in Directory.GetFiles(_folder, "*.json"))
+        {
+            try
+            {
+                var draft = JsonSerializer.Deserialize<DriverExpenseDraft>(File.ReadAllText(path), Options);
+                if (draft is not null) drafts.Add(draft);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException) { }
+        }
+        return drafts.OrderByDescending(x => x.IncurredAt).ToArray();
+    }
+
     public async Task<bool> SubmitAsync(DriverExpenseDraft draft, CancellationToken token = default)
     {
         draft = draft with { ClientId = draft.ClientId ?? Guid.NewGuid() };

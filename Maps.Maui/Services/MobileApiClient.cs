@@ -217,6 +217,28 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> CreateTransportOrderAsync(object request, CancellationToken token = default)
         => PostElementAsync("api/business/orders", request, token);
 
+    public async Task OpenStoredFileAsync(Guid fileId, string title, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.GetAsync(endpoints.CreateUri($"api/files/{fileId:D}"), token);
+        var body = await response.Content.ReadAsByteArrayAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(System.Text.Encoding.UTF8.GetString(body), response.ReasonPhrase), null, response.StatusCode);
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        var extension = contentType switch
+        {
+            "application/pdf" => ".pdf",
+            "image/png" => ".png",
+            "image/jpeg" => ".jpg",
+            _ => ".bin"
+        };
+        var path = Path.Combine(FileSystem.CacheDirectory, $"promap-file-{fileId:N}{extension}");
+        await File.WriteAllBytesAsync(path, body, token);
+        await Launcher.Default.OpenAsync(new OpenFileRequest(title, new ReadOnlyFile(path, contentType)));
+    }
+
     private async Task<JsonElement?> GetElementAsync(string path, CancellationToken token)
     {
         var result = await GetAsync<JsonElement>(path, token);
