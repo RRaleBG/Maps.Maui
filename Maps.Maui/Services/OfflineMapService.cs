@@ -88,7 +88,7 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         var glyphRoot = await EnsureGlyphsAsync(token);
         var glyphTemplate = glyphRoot is null
             ? endpoints.BaseUrl.TrimEnd('/') + "/fonts/{fontstack}/{range}.pbf"
-            : new Uri(glyphRoot).AbsoluteUri.TrimEnd('/') + "/{fontstack}/{range}.pbf";
+            : new Uri(Path.GetFullPath(glyphRoot)).AbsoluteUri.TrimEnd('/') + "/{fontstack}/{range}.pbf";
         style = style.Replace("\"glyphs\": \"/fonts/{fontstack}/{range}.pbf\"",
             "\"glyphs\": \"" + glyphTemplate + "\"", StringComparison.Ordinal);
         return style;
