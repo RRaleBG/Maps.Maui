@@ -79,34 +79,45 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
         var installed = await GetInstalledAsync(token);
         if (installed.Count == 0) return [];
 
-        var candidate = near is { } point
-            ? installed.FirstOrDefault(x => Covers(x, point, point))
-            : installed[0];
-        if (candidate is null) return [];
+        var candidates = near is { } point
+            ? installed.Where(x => Covers(x, point, point)).ToList()
+            : [];
+        if (candidates.Count == 0) candidates = installed.ToList();
 
         await _gate.WaitAsync(token);
         try
         {
-            if (_placeIndex is null || _loadedPlacesId != candidate.Id)
+            var results = new List<GeocodeResult>();
+            foreach (var candidate in candidates)
             {
-                await using var stream = new BufferedStream(File.OpenRead(candidate.PlacesPath), 1 << 18);
-                _placeIndex = await Task.Run(() => PlaceIndex.Read(stream), token);
-                _loadedPlacesId = candidate.Id;
+                if (_placeIndex is null || _loadedPlacesId != candidate.Id)
+                {
+                    await using var stream = new BufferedStream(File.OpenRead(candidate.PlacesPath), 1 << 18);
+                    _placeIndex = await Task.Run(() => PlaceIndex.Read(stream), token);
+                    _loadedPlacesId = candidate.Id;
+                }
+
+                var index = _placeIndex;
+                var matches = await Task.Run(() => index.Search(query, 8, near?.Lat, near?.Lon), token);
+                results.AddRange(matches.Select(match =>
+                {
+                    var entry = match.Entry;
+                    var display = string.IsNullOrWhiteSpace(match.DisplayContext)
+                        ? entry.Name : $"{entry.Name}, {match.DisplayContext}";
+                    var distance = near is { } origin
+                        ? FormatDistance(DistanceMeters(origin.Lat, origin.Lon, entry.Lat, entry.Lon))
+                        : null;
+                    return new GeocodeResult(entry.Lat, entry.Lon, display,
+                        entry.Kind.ToString().ToLowerInvariant(), distance, match.ContextIgnored);
+                }));
             }
 
-            var index = _placeIndex;
-            var matches = await Task.Run(() => index.Search(query, 8, near?.Lat, near?.Lon), token);
-            return matches.Select(match =>
-            {
-                var entry = match.Entry;
-                var display = string.IsNullOrWhiteSpace(match.DisplayContext)
-                    ? entry.Name : $"{entry.Name}, {match.DisplayContext}";
-                var distance = near is { } origin
-                    ? FormatDistance(DistanceMeters(origin.Lat, origin.Lon, entry.Lat, entry.Lon))
-                    : null;
-                return new GeocodeResult(entry.Lat, entry.Lon, display,
-                    entry.Kind.ToString().ToLowerInvariant(), distance, match.ContextIgnored);
-            }).ToArray();
+            return results
+                .GroupBy(x => (x.DisplayName, Lat: Math.Round(x.Lat, 5), Lon: Math.Round(x.Lon, 5)))
+                .Select(g => g.First())
+                .OrderBy(x => near is { } origin ? DistanceMeters(origin.Lat, origin.Lon, x.Lat, x.Lon) : 0)
+                .Take(8)
+                .ToArray();
         }
         finally { _gate.Release(); }
     }
