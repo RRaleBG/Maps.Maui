@@ -1,6 +1,7 @@
 using Maps.Maui.Models;
 using Maps.Maui.Services;
 using Microsoft.Maui.Devices.Sensors;
+using Microsoft.Maui.Storage;
 using System.Globalization;
 
 namespace Maps.Maui.Views;
