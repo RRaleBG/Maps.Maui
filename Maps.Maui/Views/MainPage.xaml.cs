@@ -231,6 +231,7 @@ public partial class MainPage : ContentPage
 
     private async void OnLogoutClicked(object sender, EventArgs e)
     {
+        StopSpeech();
         _gps.Stop();
         _telemetry.Stop(clearQueue: true);
         await _live.StopAsync();
@@ -603,11 +604,20 @@ public partial class MainPage : ContentPage
                 GuidanceLabel.Text = "Stigli ste na odredište";
                 GuidanceRoadLabel.Text = string.Empty;
                 GuidanceLaneLabel.Text = string.Empty;
+                if (!_arrivalAnnounced && VoiceGuidanceSwitch.IsToggled)
+                    _ = SpeakGuidanceAsync("Stigli ste na odredište.");
+                _arrivalAnnounced = true;
             }
             return;
         }
 
         var next = _guidanceSteps[_nextGuidanceIndex];
+        if (_lastAnnouncedManeuver != _nextGuidanceIndex)
+        {
+            _lastAnnouncedManeuver = _nextGuidanceIndex;
+            if (VoiceGuidanceSwitch.IsToggled)
+                _ = SpeakGuidanceAsync(next.Instruction);
+        }
         var meters = DistanceMeters(location.Latitude, location.Longitude, next.Latitude, next.Longitude);
         GuidanceLabel.Text = $"{next.Instruction} · {(meters >= 1000 ? $"{meters / 1000:0.0} km" : $"{meters:0} m")}";
         GuidanceRoadLabel.Text = next.RoadName ?? string.Empty;
@@ -618,6 +628,36 @@ public partial class MainPage : ContentPage
         if (next.RoundaboutExit is { } exitNumber)
             laneText += (laneText.Length > 0 ? " · " : string.Empty) + $"Izlaz {exitNumber}";
         GuidanceLaneLabel.Text = laneText;
+    }
+
+    private async Task SpeakGuidanceAsync(string instruction)
+    {
+        var current = new CancellationTokenSource();
+        var previous = Interlocked.Exchange(ref _speechCancellation, current);
+        previous?.Cancel();
+        previous?.Dispose();
+        try
+        {
+            await TextToSpeech.Default.SpeakAsync(instruction,
+                new SpeechOptions { Volume = 1.0f, Pitch = 1.0f }, current.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Voice guidance: {ex.Message}");
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _speechCancellation, null, current);
+            current.Dispose();
+        }
+    }
+
+    private void StopSpeech()
+    {
+        var current = Interlocked.Exchange(ref _speechCancellation, null);
+        current?.Cancel();
+        current?.Dispose();
     }
 
     private static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
