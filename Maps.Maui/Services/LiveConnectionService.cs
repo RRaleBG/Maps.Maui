@@ -10,7 +10,7 @@ public sealed class LiveConnectionService
 {
     private readonly MobileServerEndpointService _endpoints;
     private readonly MobileSessionStore _sessions;
-    private readonly MobileAuthClient _auth;
+    private readonly MobileApiClient _api;
     private readonly SemaphoreSlim _startGate = new(1, 1);
     private HubConnection? _connection;
     private Guid? _driverId;
@@ -25,7 +25,7 @@ public sealed class LiveConnectionService
     {
         _endpoints = endpoints;
         _sessions = sessions;
-        _auth = new MobileAuthClient(endpoints);
+        _api = new MobileApiClient(endpoints, sessions);
         Connectivity.Current.ConnectivityChanged += (_, args) =>
         {
             if (args.NetworkAccess == NetworkAccess.Internet)
@@ -92,17 +92,23 @@ public sealed class LiveConnectionService
 
     private async Task<string?> GetAccessTokenAsync()
     {
-        var session = await _sessions.GetAsync();
-        if (session is null) return null;
-        if (session.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1)) return session.AccessToken;
-        if (string.IsNullOrWhiteSpace(session.RefreshToken)) return session.AccessToken;
         try
         {
-            var renewed = await _auth.RefreshAsync(session.RefreshToken);
-            await _sessions.SaveAsync(renewed);
-            return renewed.AccessToken;
+            return await _api.GetAccessTokenAsync();
         }
-        catch (Exception) { return session.AccessToken; }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            // During a temporary outage keep the cached access token for a reconnect attempt.
+            return (await _sessions.GetAsync())?.AccessToken;
+        }
+        catch (TaskCanceledException)
+        {
+            return (await _sessions.GetAsync())?.AccessToken;
+        }
     }
 
     public async Task JoinDriverAsync(Guid driverId)
