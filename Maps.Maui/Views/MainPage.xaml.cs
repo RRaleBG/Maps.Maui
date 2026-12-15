@@ -14,7 +14,8 @@ public partial class MainPage : ContentPage
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
     private readonly MobileApiClient _api;
-    private readonly OfflineRoutingService _offline;\n    private readonly OfflineMapService _offlineMaps;
+    private readonly OfflineRoutingService _offline;
+    private readonly OfflineMapService _offlineMaps;
     private readonly TruckRoutingService _routing;
     private MobileLoginResponse? _session;
     private bool _initialized;
@@ -24,7 +25,8 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
-        _offline = new OfflineRoutingService(_endpoints);\n        _offlineMaps = new OfflineMapService(_endpoints);
+        _offline = new OfflineRoutingService(_endpoints);
+        _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
@@ -70,6 +72,12 @@ public partial class MainPage : ContentPage
             await using var stream = await FileSystem.OpenAppPackageFileAsync("map-style.json");
             using var reader = new StreamReader(stream);
             Map.StyleUrl = await reader.ReadToEndAsync();
+            var installed = await _offlineMaps.GetInstalledAsync();
+            if (installed.Count > 0)
+            {
+                var nativeStyle = await _offlineMaps.BuildNativeStyleAsync(installed[0].Id);
+                if (!string.IsNullOrWhiteSpace(nativeStyle)) Map.StyleUrl = nativeStyle;
+            }
         }
         catch (Exception ex)
         {
@@ -209,6 +217,37 @@ public partial class MainPage : ContentPage
             await DisplayAlert("Offline rutiranje", $"{catalog[index].DisplayName} je instaliran. Rute se mogu računati bez interneta u pokrivenom regionu.", "U redu");
         }
         catch (Exception ex) { await DisplayAlert("Offline rutiranje", ex.Message, "U redu"); }
+    }
+
+    private async void OnOfflineMapClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var catalog = await _offlineMaps.GetCatalogAsync();
+            if (catalog.Count == 0)
+            {
+                await DisplayAlert("Offline mapa", "Server trenutno nema objavljene PMTiles pakete.", "U redu");
+                return;
+            }
+            var installed = await _offlineMaps.GetInstalledAsync();
+            var labels = catalog.Select(x => $"{x.DisplayName} · {(installed.Any(i => i.Id == x.Id) ? "Instalirano" : $"{x.SizeBytes / 1024d / 1024d:0} MB")}").ToArray();
+            var choice = await DisplayActionSheet("Offline mape (PMTiles)", "Otkaži", null, labels);
+            var index = Array.IndexOf(labels, choice);
+            if (index < 0) return;
+            if (!installed.Any(i => i.Id == catalog[index].Id))
+            {
+                var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje mape: {p:P0}");
+                await _offlineMaps.InstallAsync(catalog[index], progress);
+            }
+            var style = await _offlineMaps.BuildNativeStyleAsync(catalog[index].Id);
+            if (string.IsNullOrWhiteSpace(style)) throw new InvalidOperationException("Instalirani PMTiles fajl nije pronađen.");
+            Map.StyleUrl = style;
+            StatusLabel.Text = $"Offline mapa aktivna · {catalog[index].DisplayName}";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Offline mapa", ex.Message, "U redu");
+        }
     }
 
     private async void OnTripsClicked(object sender, EventArgs e)
