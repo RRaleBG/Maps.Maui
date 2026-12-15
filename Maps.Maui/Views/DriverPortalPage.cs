@@ -290,11 +290,16 @@ public sealed class DriverPortalPage : ContentPage
                 }
                 await using var stream = await file.OpenReadAsync();
                 using var memory = new MemoryStream();
-                await stream.CopyToAsync(memory);
-                if (memory.Length > 10 * 1024 * 1024)
+                var buffer = new byte[64 * 1024];
+                int read;
+                while ((read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
                 {
-                    await DisplayAlert("Prilog", "Fajl ne sme biti veći od 10 MB.", "U redu");
-                    return;
+                    if (memory.Length + read > 10 * 1024 * 1024)
+                    {
+                        await DisplayAlert("Prilog", "Fajl ne sme biti veći od 10 MB.", "U redu");
+                        return;
+                    }
+                    await memory.WriteAsync(buffer.AsMemory(0, read));
                 }
                 receiptBytes = memory.ToArray();
                 receiptName = file.FileName;
