@@ -34,7 +34,9 @@ public sealed class DriverActionQueueService
             await _api.UpdateStopAsync(stopId, arrive, action.At, token);
             return true;
         }
-        catch (HttpRequestException ex) when (ex.StatusCode is null || (ex.StatusCode is { } status && (int)status >= 500))
+        catch (HttpRequestException ex) when (ex.StatusCode is null ||
+            ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden ||
+            (ex.StatusCode is { } status && (int)status >= 500))
         {
             await EnqueueAsync(action, token);
             return false;
@@ -53,12 +55,13 @@ public sealed class DriverActionQueueService
         {
             var actions = Load();
             var sent = 0;
-            foreach (var action in actions)
+            while (actions.Count > 0)
             {
+                var action = actions[0];
                 try
                 {
                     await _api.UpdateStopAsync(action.StopId, action.Arrive, action.At, token);
-                    actions.Remove(action);
+                    actions.RemoveAt(0);
                     Save(actions);
                     sent++;
                 }
