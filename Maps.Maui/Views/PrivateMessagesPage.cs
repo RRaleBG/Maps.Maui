@@ -68,7 +68,7 @@ public sealed class PrivateMessagesPage : ContentPage
 
         var refresh = new ToolbarItem("Osveži", null, async () => await LoadContactsAsync());
         var dispatch = new ToolbarItem("Dispečing", null, async () =>
-            await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api))));
+            await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api, _live))));
         ToolbarItems.Add(refresh);
         ToolbarItems.Add(dispatch);
 
