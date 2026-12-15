@@ -31,6 +31,8 @@ public partial class MainPage : ContentPage
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
         _telemetry = new GpsTelemetryService(_gps, _api);
+        _telemetry.StatusChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+            StatusLabel.Text = _telemetry.StatusText);
         _offline = new OfflineRoutingService(_endpoints);
         _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _offline);
@@ -119,6 +121,7 @@ public partial class MainPage : ContentPage
         {
             await _live.StartAsync();
             StatusLabel.Text = "Povezano · SignalR · Native MapLibre";
+            _ = _telemetry.StartFromDriverPortalAsync();
         }
         catch (Exception ex)
         {
