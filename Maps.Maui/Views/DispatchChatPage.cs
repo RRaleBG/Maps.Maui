@@ -31,7 +31,7 @@ public sealed class DispatchChatPage : ContentPage
         };
         Grid.SetColumn(send, 1);
 
-        Content = new Grid
+        var layout = new Grid
         {
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
             Children =
@@ -41,8 +41,9 @@ public sealed class DispatchChatPage : ContentPage
                 new VerticalStackLayout { Children = { _status, composer }, Spacing = 4 }
             }
         };
-        Grid.SetRow(Content.Children[1], 1);
-        Grid.SetRow(Content.Children[2], 2);
+        Grid.SetRow(layout.Children[1], 1);
+        Grid.SetRow(layout.Children[2], 2);
+        Content = layout;
         ToolbarItems.Add(new ToolbarItem("Osveži", null, async () => await LoadAsync()));
     }
 
