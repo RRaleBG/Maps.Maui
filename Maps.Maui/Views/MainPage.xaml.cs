@@ -126,6 +126,9 @@ public partial class MainPage : ContentPage
         {
             StatusLabel.Text = $"Offline režim · {ex.Message}";
         }
+
+        if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+            _ = _telemetry.StartFromDriverPortalAsync();
     }
 
     private void OnSaveServerClicked(object sender, EventArgs e)
