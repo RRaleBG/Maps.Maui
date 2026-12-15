@@ -14,7 +14,8 @@ public sealed record TruckRouteResult(
 /// <summary>Online truck-aware API first; installed PMGB package is the offline fallback.</summary>
 public sealed class TruckRoutingService(
     MobileServerEndpointService endpoints,
-    OfflineRoutingService offline)
+    OfflineRoutingService offline,
+    MobileApiClient api)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TruckDimensionsRequest DefaultTruck = new(40, 4.0, 2.55, 16.5, 10, 5);
@@ -30,10 +31,31 @@ public sealed class TruckRoutingService(
 
     public async Task<TruckRouteResult> CalculateAsync(Location start, Location destination, CancellationToken token = default)
     {
+        var truck = DefaultTruck;
+        try
+        {
+            var portal = await api.GetDriverPortalAsync(token);
+            if (portal?.Trip?.TruckProfile is { } profile)
+            {
+                truck = new TruckDimensionsRequest(
+                    (double)profile.GrossWeightTons,
+                    (double)profile.HeightMeters,
+                    (double)profile.WidthMeters,
+                    (double)profile.LengthMeters,
+                    profile.AxleLoadTons is { } axle ? (double)axle : 10,
+                    profile.Axles > 0 ? profile.Axles : 5);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        {
+            // The route endpoint is public; use the documented 40 t fallback when
+            // driver portal data cannot be loaded.
+        }
+
         var request = new TruckRouteRequest(
             new GeoCoordinate(start.Latitude, start.Longitude),
             new GeoCoordinate(destination.Latitude, destination.Longitude),
-            "truck", true, DefaultTruck);
+            "truck", true, truck);
 
         try
         {
@@ -83,7 +105,7 @@ public sealed class TruckRoutingService(
             var offlineRoute = await offline.CalculateAsync(
                 new GeoCoordinate(start.Latitude, start.Longitude),
                 new GeoCoordinate(destination.Latitude, destination.Longitude),
-                DefaultTruck, token);
+                truck, token);
             if (offlineRoute is null) throw new InvalidOperationException(
                 "Online server nije dostupan, a instalirani offline region ne pokriva celu rutu. Preuzmite odgovarajući region u Offline mapama.", ex);
             return new TruckRouteResult(

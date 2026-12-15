@@ -35,7 +35,7 @@ public partial class MainPage : ContentPage
             StatusLabel.Text = _telemetry.StatusText);
         _offline = new OfflineRoutingService(_endpoints);
         _offlineMaps = new OfflineMapService(_endpoints);
-        _routing = new TruckRoutingService(_endpoints, _offline);
+        _routing = new TruckRoutingService(_endpoints, _offline, _api);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
         _gps.LocationChanged += OnLocationChanged;
