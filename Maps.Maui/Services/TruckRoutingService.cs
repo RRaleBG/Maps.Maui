@@ -69,6 +69,21 @@ public sealed class TruckRoutingService(
 
             using var json = JsonDocument.Parse(body);
             var root = json.RootElement;
+            var code = root.TryGetProperty("code", out var codeValue) ? codeValue.GetString() : null;
+            if (!string.Equals(code, "Ok", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(root.TryGetProperty("message", out var messageValue)
+                    ? messageValue.GetString() ?? "Server nije izračunao rutu."
+                    : "Server nije izračunao rutu.");
+
+            var diagnostics = root.TryGetProperty("diagnostics", out var diagnosticValue)
+                ? diagnosticValue : default;
+            var engine = diagnostics.ValueKind == JsonValueKind.Object &&
+                         diagnostics.TryGetProperty("engine", out var engineValue)
+                ? engineValue.GetString() ?? "Server routing"
+                : "Server routing";
+            if (string.Equals(engine, "EmergencyFallback", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Server je vratio samo pravu liniju, ne kamionsku rutu. Pokušavam lokalni offline graf.");
+
             var routes = root.GetProperty("routes");
             if (routes.GetArrayLength() == 0) throw new InvalidOperationException("Server nije pronašao kamionsku rutu.");
             var selected = root.TryGetProperty("selectedRouteIndex", out var index) ? index.GetInt32() : 0;
@@ -95,10 +110,13 @@ public sealed class TruckRoutingService(
                         step.TryGetProperty("distanceFromRouteStartMeters", out var along) ? along.GetDouble() : 0));
                 }
             }
+            var isTruckSafe = root.TryGetProperty("isTruckSafe", out var safeValue) && safeValue.GetBoolean();
+            var warning = isTruckSafe ? null :
+                "Server nije potvrdio da je ruta bez ograničenja za izabrano vozilo. Proverite upozorenja pre polaska.";
             return new TruckRouteResult(points,
                 route.TryGetProperty("distance", out var distance) ? distance.GetDouble() : 0,
                 route.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
-                "PostGIS / OSRM server", null, maneuvers);
+                engine, warning, maneuvers);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {

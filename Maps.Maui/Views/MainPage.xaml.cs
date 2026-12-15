@@ -306,10 +306,19 @@ public partial class MainPage : ContentPage
         await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api)));
     }
 
-    private void OnNavigationClicked(object sender, EventArgs e)
+    private async void OnNavigationClicked(object sender, EventArgs e)
     {
-        StatusLabel.Text = "Mapa i GPS su native. Truck-routing API i GeoJSON guidance slojevi su sledeća integraciona celina.";
-        Map.MyLocationEnabled = true;
+        try
+        {
+            var active = _gps.IsRunning || await _gps.StartAsync();
+            Map.MyLocationEnabled = active;
+            GpsStatus.Text = active ? "GPS je aktivan" : "GPS dozvola nije odobrena";
+            StatusLabel.Text = "Native MapLibre · kamionska ruta · glasovna/naredna uputstva u pripremi";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Navigacija", ex.Message, "U redu");
+        }
     }
 
     private void OnMapTabClicked(object sender, EventArgs e)
