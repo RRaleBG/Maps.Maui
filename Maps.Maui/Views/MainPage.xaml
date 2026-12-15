@@ -66,25 +66,21 @@
         <Grid x:Name="AppPanel" IsVisible="False" RowDefinitions="Auto,*,Auto"
               Padding="12,12,12,14" RowSpacing="10">
             <Border Grid.Row="0" BackgroundColor="#ED082720" Stroke="#31594D" Padding="14,10">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <VerticalStackLayout Spacing="2">
                         <Label Text="PROMAP CARGO" TextColor="#5EEAD4" FontSize="10"
                                CharacterSpacing="2" FontAttributes="Bold" />
                         <Label x:Name="WelcomeLabel" Text="Navigacija" TextColor="#F0FDF4"
                                FontSize="19" FontAttributes="Bold" />
                     </VerticalStackLayout>
-                    <Button Grid.Column="1" x:Name="PanelToggleButton" Text="Sakrij panel" Clicked="OnPanelToggleClicked"
-                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
-                    <Button Grid.Column="2" Text="Odjava" Clicked="OnLogoutClicked"
+                    <Button Grid.Column="1" Text="Odjava" Clicked="OnLogoutClicked"
                             BackgroundColor="#16483B" TextColor="#D1FAE5" />
                 </Grid>
             </Border>
 
-            <Border x:Name="DashboardPanel" Grid.Row="1" VerticalOptions="End" MaximumHeightRequest="580"
-                    BackgroundColor="#ED082720"
+            <Border Grid.Row="1" VerticalOptions="End" BackgroundColor="#ED082720"
                     Stroke="#31594D" Padding="15">
-                <ScrollView VerticalScrollBarVisibility="Always">
-                    <VerticalStackLayout Spacing="11">
+                <VerticalStackLayout Spacing="11">
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Spacing="3">
                             <Label Text="STATUS VOZILA" TextColor="#5EEAD4" FontSize="10"
@@ -182,10 +178,7 @@
                     </Grid>
                     <Label x:Name="StatusLabel" Text="Native MapLibre · Native GPS · Bez WebView-a"
                            TextColor="#789B90" FontSize="11" />
-                    <Button Text="Proveri vezu sa serverom" Clicked="OnCheckServerClicked"
-                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
-                    </VerticalStackLayout>
-                </ScrollView>
+                </VerticalStackLayout>
             </Border>
 
             <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="8">

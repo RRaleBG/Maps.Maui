@@ -300,43 +300,13 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnCheckServerClicked(object sender, EventArgs e)
-    {
-        StatusLabel.Text = "Proveravam API server…";
-        try
-        {
-            _ = await _api.GetTruckBansAsync();
-            StatusLabel.Text = $"API dostupan · SignalR: {_live.State}";
-            await DisplayAlert("Veza sa serverom", $"API odgovara.\n{_endpoints.BaseUrl}\nSignalR: {_live.State}", "U redu");
-        }
-        catch (Exception ex)
-        {
-            StatusLabel.Text = "API server nije dostupan.";
-            await DisplayAlert("Veza sa serverom nije uspostavljena", $"{_endpoints.BaseUrl}\n\n{ex.GetType().Name}: {ex.Message}", "U redu");
-        }
-    }
-
-    private void OnPanelToggleClicked(object sender, EventArgs e)
-    {
-        DashboardPanel.IsVisible = !DashboardPanel.IsVisible;
-        PanelToggleButton.Text = DashboardPanel.IsVisible ? "Sakrij panel" : "Prikaži panel";
-    }
-
-    private async void OnSaveServerClicked(object sender, EventArgs e)
+    private void OnSaveServerClicked(object sender, EventArgs e)
     {
         try
         {
             _endpoints.BaseUrl = ServerEntry.Text ?? string.Empty;
             LoginError.IsVisible = false;
-            try
-            {
-                _ = await _api.GetTruckBansAsync();
-                await DisplayAlert("ProMap Cargo", $"Server je dostupan. API adresa: {_endpoints.BaseUrl}", "U redu");
-            }
-            catch (Exception ex)
-            {
-                await DisplayAlert("Server nije dostupan", $"Adresa je sačuvana, ali API ne odgovara.\n{_endpoints.BaseUrl}\n\n{ex.Message}", "U redu");
-            }
+            DisplayAlert("ProMap Cargo", "Adresa servera je sačuvana.", "U redu");
         }
         catch (ArgumentException ex) { ShowLoginError(ex.Message); }
     }
