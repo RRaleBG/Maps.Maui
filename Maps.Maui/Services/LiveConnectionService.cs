@@ -1,66 +1,105 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Maui.Networking;
 using System.Text.Json;
 using Maps.Maui.Models;
 
 namespace Maps.Maui.Services;
 
-/// <summary>SignalR connection to the NavigationHub used by the ProMap Cargo mobile client.</summary>
-public sealed class LiveConnectionService(MobileServerEndpointService endpoints, MobileSessionStore sessions)
+/// <summary>SignalR connection to the NavigationHub used by the ProMap Cargo native mobile client.</summary>
+public sealed class LiveConnectionService
 {
+    private readonly MobileServerEndpointService _endpoints;
+    private readonly MobileSessionStore _sessions;
+    private readonly MobileAuthClient _auth;
+    private readonly SemaphoreSlim _startGate = new(1, 1);
     private HubConnection? _connection;
-    private readonly MobileAuthClient _auth = new(endpoints);
     private Guid? _driverId;
     private bool _joinCompany;
+
     public event EventHandler<string>? NotificationReceived;
     public event Action<DirectMessage>? DirectMessageReceived;
     public event Action<DirectMessagesRead>? DirectMessagesRead;
     public HubConnectionState State => _connection?.State ?? HubConnectionState.Disconnected;
 
+    public LiveConnectionService(MobileServerEndpointService endpoints, MobileSessionStore sessions)
+    {
+        _endpoints = endpoints;
+        _sessions = sessions;
+        _auth = new MobileAuthClient(endpoints);
+        Connectivity.Current.ConnectivityChanged += (_, args) =>
+        {
+            if (args.NetworkAccess == NetworkAccess.Internet)
+                _ = EnsureConnectedAsync();
+        };
+    }
+
+    private async Task EnsureConnectedAsync()
+    {
+        if (State is HubConnectionState.Connected or HubConnectionState.Connecting) return;
+        if (await _sessions.GetAsync() is null) return;
+        try
+        {
+            await StartAsync();
+            await JoinGroupsAsync();
+        }
+        catch (Exception) { }
+    }
+
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        if (_connection is { State: HubConnectionState.Connected or HubConnectionState.Connecting }) return;
-        await StopAsync();
-        _connection = new HubConnectionBuilder()
-            .WithUrl(endpoints.CreateUri("hubs/navigation-telemetry"), options =>
-                options.AccessTokenProvider = GetAccessTokenAsync)
-            .WithAutomaticReconnect(new[]
-                { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
-            .Build();
-        _connection.Reconnected += async _ => await JoinGroupsAsync();
+        await _startGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_connection is { State: HubConnectionState.Connected or HubConnectionState.Connecting })
+                return;
 
-        _connection.On<JsonElement>("userMessage", message =>
-        {
-            try
+            await DisposeConnectionAsync();
+            var connection = new HubConnectionBuilder()
+                .WithUrl(_endpoints.CreateUri("hubs/navigation-telemetry"), options =>
+                    options.AccessTokenProvider = GetAccessTokenAsync)
+                .WithAutomaticReconnect(new[]
+                    { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
+                .Build();
+
+            _connection = connection;
+            connection.Reconnected += async _ => await JoinGroupsAsync();
+            connection.On<JsonElement>("userMessage", message =>
             {
-                var direct = message.Deserialize<DirectMessage>();
-                if (direct is not null) DirectMessageReceived?.Invoke(direct);
-            }
-            catch (JsonException) { }
-            NotificationReceived?.Invoke(this, ReadMessage(message));
-        });
-        _connection.On<JsonElement>("userMessagesRead", message =>
-        {
-            try
+                try
+                {
+                    var direct = message.Deserialize<DirectMessage>();
+                    if (direct is not null) DirectMessageReceived?.Invoke(direct);
+                }
+                catch (JsonException) { }
+                NotificationReceived?.Invoke(this, ReadMessage(message));
+            });
+            connection.On<JsonElement>("userMessagesRead", message =>
             {
-                var read = message.Deserialize<DirectMessagesRead>();
-                if (read is not null) DirectMessagesRead?.Invoke(read);
-            }
-            catch (JsonException) { }
-        });
-        _connection.On<JsonElement>("chatMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
-        await _connection.StartAsync(cancellationToken);
+                try
+                {
+                    var read = message.Deserialize<DirectMessagesRead>();
+                    if (read is not null) DirectMessagesRead?.Invoke(read);
+                }
+                catch (JsonException) { }
+            });
+            connection.On<JsonElement>("chatMessage", message =>
+                NotificationReceived?.Invoke(this, ReadMessage(message)));
+
+            await connection.StartAsync(cancellationToken);
+        }
+        finally { _startGate.Release(); }
     }
 
     private async Task<string?> GetAccessTokenAsync()
     {
-        var session = await sessions.GetAsync();
+        var session = await _sessions.GetAsync();
         if (session is null) return null;
         if (session.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1)) return session.AccessToken;
         if (string.IsNullOrWhiteSpace(session.RefreshToken)) return session.AccessToken;
         try
         {
             var renewed = await _auth.RefreshAsync(session.RefreshToken);
-            await sessions.SaveAsync(renewed);
+            await _sessions.SaveAsync(renewed);
             return renewed.AccessToken;
         }
         catch (Exception) { return session.AccessToken; }
@@ -98,11 +137,21 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
 
     public async Task StopAsync()
     {
+        await _startGate.WaitAsync();
+        try
+        {
+            await DisposeConnectionAsync();
+            _driverId = null;
+            _joinCompany = false;
+        }
+        finally { _startGate.Release(); }
+    }
+
+    private async Task DisposeConnectionAsync()
+    {
         if (_connection is null) return;
         var old = _connection;
         _connection = null;
-        _driverId = null;
-        _joinCompany = false;
         await old.DisposeAsync();
     }
 }
