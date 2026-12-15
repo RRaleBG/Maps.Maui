@@ -46,5 +46,5 @@
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
         <BundleResource Include="Platforms\MacCatalyst\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
     </ItemGroup>
-    <ItemGroup><ProjectReference Include="OfflineRouting\\ProMapCargo.OfflineRouting.csproj" /></ItemGroup>
+    <ItemGroup><ProjectReference Include="OfflineRouting/ProMapCargo.OfflineRouting.csproj" /></ItemGroup>
 </Project>
