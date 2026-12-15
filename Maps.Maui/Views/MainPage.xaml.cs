@@ -86,10 +86,41 @@ public partial class MainPage : ContentPage
         try
         {
             _session = await _sessions.GetAsync();
-            if (_session is not null && _session.ExpiresAt > DateTimeOffset.UtcNow)
-                await ShowAppAsync();
-            else if (_session is not null)
+            if (_session is null) return;
+
+            // A valid refresh token must survive an app restart even when the short-lived
+            // access token expired while the app was closed.
+            if (_session.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(1) &&
+                !string.IsNullOrWhiteSpace(_session.RefreshToken))
+            {
+                try
+                {
+                    _session = await _auth.RefreshAsync(_session.RefreshToken);
+                    await _sessions.SaveAsync(_session);
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode is
+                    System.Net.HttpStatusCode.Unauthorized or
+                    System.Net.HttpStatusCode.Forbidden or
+                    System.Net.HttpStatusCode.BadRequest)
+                {
+                    await _sessions.ClearAsync();
+                    _session = null;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+                {
+                    // Preserve the cached identity for offline map/navigation use.
+                    // Authenticated requests will retry refresh when connectivity returns.
+                    System.Diagnostics.Debug.WriteLine($"Session refresh deferred: {ex.Message}");
+                }
+            }
+            else if (_session.ExpiresAt <= DateTimeOffset.UtcNow.AddMinutes(1) &&
+                     string.IsNullOrWhiteSpace(_session.RefreshToken))
+            {
                 await _sessions.ClearAsync();
+                _session = null;
+            }
+
+            if (_session is not null) await ShowAppAsync();
         }
         catch (Exception ex)
         {
