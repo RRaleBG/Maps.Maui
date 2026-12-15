@@ -403,7 +403,12 @@ public sealed class DriverPortalPage : ContentPage
         try
         {
             var history = await _api.GetDriverHistoryAsync();
-            var rows = history is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(history.Value);
+            IReadOnlyList<NativeDataRow> rows = [];
+            if (history is { ValueKind: JsonValueKind.Object } historyObject &&
+                historyObject.TryGetProperty("items", out var items))
+                rows = NativeDataListPage.FromJson(items);
+            else if (history is { } historyValue)
+                rows = NativeDataListPage.FromJson(historyValue);
             await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Istorija vožnji", rows)));
         }
         catch (Exception ex) { await DisplayAlert("Istorija", ex.Message, "Zatvori"); }
