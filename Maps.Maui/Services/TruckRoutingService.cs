@@ -42,7 +42,7 @@ public sealed class TruckRoutingService(
     }
 
     public async Task<TruckRouteResult> CalculateAsync(Location start, Location destination,
-        bool hazmat = false, string? adrClass = null, CancellationToken token = default)
+        bool hazmat = false, string? adrClass = null, string? goods = null, CancellationToken token = default)
     {
         var truck = DefaultTruck;
         try
@@ -68,7 +68,7 @@ public sealed class TruckRoutingService(
             // driver portal data cannot be loaded.
         }
 
-        truck = truck with { Hazmat = truck.Hazmat || hazmat, AdrClass = adrClass ?? truck.AdrClass };
+        truck = truck with { Hazmat = truck.Hazmat || hazmat, AdrClass = adrClass ?? truck.AdrClass, Goods = goods ?? truck.Goods };
         var request = new TruckRouteRequest(
             new GeoCoordinate(start.Latitude, start.Longitude),
             new GeoCoordinate(destination.Latitude, destination.Longitude),

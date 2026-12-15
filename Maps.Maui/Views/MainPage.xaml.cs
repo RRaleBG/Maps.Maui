@@ -38,6 +38,7 @@ public partial class MainPage : ContentPage
     private bool _rerouting;
     private bool _routeHazmat;
     private string? _routeAdrClass;
+    private string? _routeGoods;
     private DateTimeOffset _lastFollowCameraAt = DateTimeOffset.MinValue;
     private bool _initialized;
 
@@ -279,7 +280,12 @@ public partial class MainPage : ContentPage
     private void OnHazmatToggled(object sender, ToggledEventArgs e)
     {
         AdrClassPicker.IsEnabled = e.Value;
-        if (!e.Value) AdrClassPicker.SelectedItem = null;
+        HazmatGoodsEntry.IsEnabled = e.Value;
+        if (!e.Value)
+        {
+            AdrClassPicker.SelectedItem = null;
+            HazmatGoodsEntry.Text = string.Empty;
+        }
     }
 
     private async void OnCalculateRouteClicked(object sender, EventArgs e)
@@ -316,7 +322,8 @@ public partial class MainPage : ContentPage
             }
             _routeHazmat = HazmatSwitch.IsToggled;
             _routeAdrClass = _routeHazmat ? AdrClassPicker.SelectedItem?.ToString() : null;
-            var route = await _routing.CalculateAsync(current, destination!, _routeHazmat, _routeAdrClass);
+            _routeGoods = _routeHazmat ? HazmatGoodsEntry.Text?.Trim() : null;
+            var route = await _routing.CalculateAsync(current, destination!, _routeHazmat, _routeAdrClass, _routeGoods);
             RouteLine.Geopath.Clear();
             foreach (var point in route.Points) RouteLine.Geopath.Add(point);
             FocusRoute(route.Points, route.DistanceMeters);
@@ -483,7 +490,13 @@ public partial class MainPage : ContentPage
     {
         if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
         {
-            await Navigation.PushModalAsync(new NavigationPage(new DriverProfilePage(_api)));
+            try
+            {
+                var profile = await _api.GetDriverProfileAsync();
+                var rows = profile is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(profile.Value);
+                await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Profil vozača", rows)));
+            }
+            catch (Exception ex) { await DisplayAlert("Profil", ex.Message, "Zatvori"); }
             return;
         }
 
@@ -554,7 +567,7 @@ public partial class MainPage : ContentPage
         StatusLabel.Text = "Van rute · tražim novu kamionsku rutu…";
         try
         {
-            var route = await _routing.CalculateAsync(location, _routeDestination, _routeHazmat, _routeAdrClass);
+            var route = await _routing.CalculateAsync(location, _routeDestination, _routeHazmat, _routeAdrClass, _routeGoods);
             _routePoints = route.Points;
             _guidanceSteps = route.Maneuvers;
             _speedLimits = route.SpeedLimits;
