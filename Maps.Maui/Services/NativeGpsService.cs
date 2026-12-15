@@ -21,6 +21,9 @@ public sealed class NativeGpsService
             var current = await Geolocation.Default.GetLocationAsync(
                 new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)), cancellationToken);
             if (current is not null) Publish(current);
+#if ANDROID
+            StartAndroidForegroundService();
+#endif
 
             if (!IsRunning)
             {
@@ -46,7 +49,26 @@ public sealed class NativeGpsService
             try { Geolocation.Default.StopListeningForeground(); } catch (Exception) { }
         }
         IsRunning = false;
+#if ANDROID
+        StopAndroidForegroundService();
+#endif
     }
+
+#if ANDROID
+    private static void StartAndroidForegroundService()
+    {
+        var context = Android.App.Application.Context;
+        var intent = new Android.Content.Intent(context, typeof(Maps.Maui.Platforms.Android.LocationForegroundService));
+        if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.O) context.StartForegroundService(intent);
+        else context.StartService(intent);
+    }
+
+    private static void StopAndroidForegroundService()
+    {
+        var context = Android.App.Application.Context;
+        context.StopService(new Android.Content.Intent(context, typeof(Maps.Maui.Platforms.Android.LocationForegroundService)));
+    }
+#endif
 
     private void OnLocationChanged(object? sender, GeolocationLocationChangedEventArgs e) => Publish(e.Location);
 
