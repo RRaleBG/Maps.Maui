@@ -195,6 +195,14 @@ public partial class MainPage : ContentPage
         TruckBanLabel.TextColor = _truckBanSummary.ActiveNow ? Color.FromArgb("#FCA5A5") : Color.FromArgb("#A7C8BE");
     }
 
+    private async void OnEesClicked(object sender, EventArgs e)
+    {
+        var fleetMode = _session?.User.Roles?.Any(role =>
+            role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
+        await Navigation.PushModalAsync(new NavigationPage(new EesPage(_api, fleetMode)));
+    }
+
     private async void OnTruckBansClicked(object sender, EventArgs e)
     {
         _truckBanSummary ??= TruckBanSummaryService.Build(_truckBanCalendar ?? TruckBanSummaryService.LoadSaved(), DateTimeOffset.Now);
