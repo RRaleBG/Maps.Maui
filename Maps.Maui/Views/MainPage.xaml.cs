@@ -52,10 +52,6 @@ public partial class MainPage : ContentPage
         };
         FollowGpsSwitch.Toggled += (_, args) =>
             Preferences.Default.Set("promap_follow_gps", args.Value);
-        VoiceGuidanceSwitch.Toggled += (_, args) =>
-        {
-            if (!args.Value) StopSpeech();
-        };
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
         _expenses = new ExpenseQueueService(_api, _sessions);
