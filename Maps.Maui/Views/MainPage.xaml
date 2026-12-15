@@ -1,45 +1,41 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="Maps.Maui.Views.MainPage"
     xmlns="http://schemas.microsoft.com/dotnet/maui/global"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:d="http://schemas.microsoft.com/dotnet/maui/global/design"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Maps.Maui"
-    ControlTemplate="{StaticResource VersionTemplate}"
-    mc:Ignorable="d">
-    <ContentPage.Content>
-        <ScrollView>
-            <StackLayout
-                Padding="20"
-                Spacing="25">
-
-                <Label
-                    FontSize="32"
-                    HorizontalOptions="Center"
-                    SemanticProperties.HeadingLevel="Level1"
-                    Style="{StaticResource MauiLabel}"
-                    Text="Hello, World!" />
-
-                <Label
-                    FontSize="18"
-                    HorizontalOptions="Center"
-                    SemanticProperties.Description="Welcome to dot net Multi platform App U I"
-                    SemanticProperties.HeadingLevel="Level1"
-                    Style="{StaticResource MauiLabel}"
-                    Text="Welcome to .NET Multi-platform App UI" />
-
-       
-
-                
-                <Image
-                    HeightRequest="310"
-                    HorizontalOptions="Center"
-                    SemanticProperties.Description="Cute dot net bot waving hi to you!"
-                    Source="dotnet_bot.png"
-                    WidthRequest="250" />
-
-            </StackLayout>
-        </ScrollView>
-    </ContentPage.Content>
+    xmlns:maplibre="clr-namespace:MapLibreNative.Maui.Handlers;assembly=MapLibreNative.Maui.Handlers"
+    xmlns:overlays="clr-namespace:MapLibreNative.Maui.Handlers.Overlays;assembly=MapLibreNative.Maui.Handlers"
+    Title="MapLibre Native"
+    ControlTemplate="{StaticResource VersionTemplate}">
+    <maplibre:MapLibreMap
+        x:Name="Map"
+        AttributionControlPosition="BottomLeft"
+        GpsControlPosition="TopRight"
+        GpsFollowZoom="15"
+        MyLocationEnabled="False"
+        NavigationControlPosition="TopRight"
+        ShowAttributionControl="True"
+        ShowGpsControl="True"
+        ShowNavigationControls="True"
+        StyleUrl="https://demotiles.maplibre.org/style.json">
+        <overlays:Pin
+            x:Name="HomePin"
+            Address="MapLibre Native MAUI demo"
+            Label="Belgrade"
+            TintColor="#D64545" />
+        <overlays:Pin
+            x:Name="DestinationPin"
+            Address="Demo destination"
+            Label="Kalemegdan"
+            TintColor="#2864D7" />
+        <overlays:Polyline
+            x:Name="RouteLine"
+            StrokeColor="#2864D7"
+            StrokeWidth="5" />
+        <overlays:Polygon
+            x:Name="DemoArea"
+            FillColor="#5536B37E"
+            StrokeColor="#1B7F5A"
+            StrokeWidth="3" />
+    </maplibre:MapLibreMap>
 </ContentPage>

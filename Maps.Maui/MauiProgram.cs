@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
+using MapLibreNative.Maui.Handlers;
 using SkiaSharp.Views.Maui.Controls.Hosting;
 
 namespace Maps.Maui
@@ -11,6 +12,10 @@ namespace Maps.Maui
             var builder = MauiApp.CreateBuilder();
             builder.UseMauiApp<App, MainWindow, MainPage>()
                    .UseSkiaSharp()   
+                   .ConfigureMauiHandlers(handlers =>
+                   {
+                       handlers.AddHandler(typeof(MapLibreMap), typeof(MapLibreMapHandler));
+                   })
                    .ConfigureFonts(fonts =>
                    {
                        fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");

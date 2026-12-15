@@ -5,7 +5,6 @@
         <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
         <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst;net10.0-windows10.0.19041.0</TargetFrameworks>
         <!-- <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-tizen</TargetFrameworks> -->
-        <TargetFrameworks>$(TargetFrameworks);net10.0</TargetFrameworks>
 
         <OutputType Condition="'$(TargetFramework)' != 'net10.0'">Exe</OutputType>
         <!-- <DefineConstants>$(DefineConstants);MauiAllowImplicitXmlnsDeclaration</DefineConstants> -->
@@ -65,10 +64,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Mapsui" Version="5.1.0" />
-        <PackageReference Include="Mapsui.Maui" Version="5.1.0" />
+        <PackageReference Include="MapLibreNative.Maui" Version="4.5.1" />
+        <PackageReference Include="MapLibreNative.Maui.Handlers" Version="4.5.1" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.*" Condition="'$(Configuration)' == 'Debug'" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+        <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="4.159.0" />
         <PackageReference Include="VijayAnand.MauiToolkit" Version="5.*" />
     </ItemGroup>
 

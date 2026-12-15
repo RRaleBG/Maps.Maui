@@ -1,0 +1,57 @@
+{
+  "version": 8,
+  "name": "Maps.Maui local style",
+  "center": [20.4569, 44.8176],
+  "zoom": 12.5,
+  "bearing": 0,
+  "pitch": 0,
+  "sources": {
+    "osm": {
+      "type": "raster",
+      "tiles": [
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      ],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors"
+    },
+    "demo-geojson": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "properties": {
+              "name": "GeoJSON point"
+            },
+            "geometry": {
+              "type": "Point",
+              "coordinates": [20.4615, 44.8194]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "osm-raster",
+      "type": "raster",
+      "source": "osm",
+      "paint": {
+        "raster-opacity": 1
+      }
+    },
+    {
+      "id": "demo-geojson-points",
+      "type": "circle",
+      "source": "demo-geojson",
+      "paint": {
+        "circle-color": "#F59E0B",
+        "circle-radius": 8,
+        "circle-stroke-color": "#FFFFFF",
+        "circle-stroke-width": 2
+      }
+    }
+  ]
+}
