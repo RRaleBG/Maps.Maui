@@ -52,14 +52,14 @@
       XAML partial classes.
     -->
     <ItemGroup>
-        <Compile Remove="Maps.Maui\\**\\*.cs" />
-        <MauiXaml Remove="Maps.Maui\\**\\*.xaml" />
+        <Compile Remove="Maps.Maui/**/*.cs" />
+        <MauiXaml Remove="Maps.Maui/**/*.xaml" />
     </ItemGroup>
 
     <!-- OfflineRouting is a separate project: compile it only through the
          ProjectReference below, never again as part of the MAUI project. -->
     <ItemGroup>
-        <Compile Remove="OfflineRouting\\**\\*.cs" />
+        <Compile Remove="OfflineRouting/**/*.cs" />
         <ProjectReference Include="OfflineRouting/ProMapCargo.OfflineRouting.csproj" />
     </ItemGroup>
 </Project>
