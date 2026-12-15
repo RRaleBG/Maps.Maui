@@ -127,8 +127,17 @@ public partial class MainPage : ContentPage
             StatusLabel.Text = $"Offline režim · {ex.Message}";
         }
 
-        if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
-            _ = _telemetry.StartFromDriverPortalAsync();
+        var roles = _session?.User.Roles ?? [];
+        if (roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
+        {
+            var driverId = await _telemetry.StartFromDriverPortalAsync();
+            if (driverId is { } id) await _live.JoinDriverAsync(id);
+        }
+        else if (roles.Contains("Administrator", StringComparer.OrdinalIgnoreCase) ||
+                 roles.Contains("Dispatcher", StringComparer.OrdinalIgnoreCase))
+        {
+            await _live.JoinCompanyAsync();
+        }
     }
 
     private void OnSaveServerClicked(object sender, EventArgs e)
