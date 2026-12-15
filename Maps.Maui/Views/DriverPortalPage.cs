@@ -10,14 +10,16 @@ public sealed class DriverPortalPage : ContentPage
 {
     private readonly MobileApiClient _api;
     private readonly ExpenseQueueService _expenses;
+    private readonly DriverActionQueueService _driverActions;
     private readonly Action<Location>? _navigateTo;
     private readonly VerticalStackLayout _content = new() { Spacing = 12, Padding = new Thickness(14) };
     private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
 
-    public DriverPortalPage(MobileApiClient api, ExpenseQueueService expenses, Action<Location>? navigateTo = null)
+    public DriverPortalPage(MobileApiClient api, ExpenseQueueService expenses, DriverActionQueueService driverActions, Action<Location>? navigateTo = null)
     {
         _api = api;
         _expenses = expenses;
+        _driverActions = driverActions;
         _navigateTo = navigateTo;
         Title = "Moja tura";
         BackgroundColor = Color.FromArgb("#061B17");
@@ -30,6 +32,7 @@ public sealed class DriverPortalPage : ContentPage
     {
         base.OnAppearing();
         _ = _expenses.SyncAsync();
+        _ = _driverActions.SyncAsync();
         await LoadAsync();
     }
 
@@ -105,7 +108,9 @@ public sealed class DriverPortalPage : ContentPage
             footer.Children.Add(incident);
             _content.Children.Add(footer);
             _content.Children.Add(MakeButton("Novi trošak / račun", async () => await AddExpenseAsync(portal)));
-            _status.Text = $"Osveženo {DateTime.Now:HH:mm}" + (_expenses.PendingCount > 0 ? $" · Troškovi na čekanju: {_expenses.PendingCount}" : string.Empty);
+            _status.Text = $"Osveženo {DateTime.Now:HH:mm}" +
+                (_expenses.PendingCount > 0 ? $" · Troškovi na čekanju: {_expenses.PendingCount}" : string.Empty) +
+                (_driverActions.PendingCount > 0 ? $" · Radnje stanica na čekanju: {_driverActions.PendingCount}" : string.Empty);
         }
         catch (Exception ex)
         {
@@ -163,13 +168,15 @@ public sealed class DriverPortalPage : ContentPage
         if (stop.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
             actions.Children.Add(MakeButton("Stigao sam", async () =>
             {
-                await _api.UpdateStopAsync(stop.Id, arrive: true);
+                var sent = await _driverActions.SubmitStopActionAsync(stop.Id, arrive: true);
+                if (!sent) await DisplayAlert("Stanica", "Dolazak je sačuvan na telefonu i biće sinhronizovan kada se veza vrati.", "U redu");
                 await LoadAsync();
             }));
         if (stop.Status.Equals("Arrived", StringComparison.OrdinalIgnoreCase))
             actions.Children.Add(MakeButton("Završi stanicu", async () =>
             {
-                await _api.UpdateStopAsync(stop.Id, arrive: false);
+                var sent = await _driverActions.SubmitStopActionAsync(stop.Id, arrive: false);
+                if (!sent) await DisplayAlert("Stanica", "Završetak stanice je sačuvan na telefonu i biće sinhronizovan kada se veza vrati.", "U redu");
                 await LoadAsync();
             }));
         details.Children.Add(actions);

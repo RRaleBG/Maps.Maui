@@ -65,9 +65,9 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> GetDriverProfileAsync(CancellationToken token = default)
         => GetElementAsync("api/driver/profile", token);
 
-    public Task<JsonElement?> UpdateStopAsync(Guid stopId, bool arrive, CancellationToken token = default)
+    public Task<JsonElement?> UpdateStopAsync(Guid stopId, bool arrive, DateTimeOffset? at = null, CancellationToken token = default)
         => PostElementAsync($"api/driver/stops/{stopId:D}/{(arrive ? "arrive" : "complete")}",
-            new { at = DateTimeOffset.UtcNow }, token);
+            new { at = at ?? DateTimeOffset.UtcNow }, token);
 
     public Task<JsonElement?> ToggleTripPauseAsync(CancellationToken token = default)
         => PostElementAsync("api/driver/pause", new { }, token);
