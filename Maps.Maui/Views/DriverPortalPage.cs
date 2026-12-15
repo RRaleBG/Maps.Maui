@@ -133,7 +133,11 @@ public sealed class DriverPortalPage : ContentPage
 
         var actions = new HorizontalStackLayout { Spacing = 8 };
         if (stop.Latitude is { } lat && stop.Longitude is { } lon)
-            actions.Children.Add(MakeButton("Navigiraj", () => _navigateTo?.Invoke(new Location(lat, lon))));
+            actions.Children.Add(MakeButton("Navigiraj", async () =>
+            {
+                _navigateTo?.Invoke(new Location(lat, lon));
+                await Task.CompletedTask;
+            }));
         if (stop.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
             actions.Children.Add(MakeButton("Stigao sam", async () =>
             {
