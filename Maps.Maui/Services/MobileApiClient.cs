@@ -244,6 +244,36 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
         await Launcher.Default.OpenAsync(new OpenFileRequest(title, new ReadOnlyFile(path, contentType)));
     }
 
+
+    public Task<List<JsonElement>?> GetOperationsCostsAsync(CancellationToken token = default)
+        => GetAsync<List<JsonElement>>("api/operations/costs", token);
+
+    public Task<JsonElement?> GetAdminUsersAsync(CancellationToken token = default)
+        => GetElementAsync("api/admin/users", token);
+
+    public Task UpdateCostStatusAsync(Guid costId, string status, CancellationToken token = default)
+        => PostElementAsync($"api/finance/costs/{costId:D}/status", new { status }, token);
+
+    public Task ToggleUserActiveAsync(Guid userId, CancellationToken token = default)
+        => PostElementAsync($"api/admin/users/{userId:D}/active", new { }, token);
+
+    public Task ToggleUserLockAsync(Guid userId, CancellationToken token = default)
+        => PostElementAsync($"api/admin/users/{userId:D}/lock", new { }, token);
+
+    public Task SetUserRoleAsync(Guid userId, string role, bool assign, CancellationToken token = default)
+        => PostElementAsync($"api/admin/users/{userId:D}/roles", new { role, assign }, token);
+
+    public async Task PutJsonAsync(string path, object payload, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PutAsJsonAsync(endpoints.CreateUri(path), payload, Options, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+    }
+
     private async Task<JsonElement?> GetElementAsync(string path, CancellationToken token)
     {
         var result = await GetAsync<JsonElement>(path, token);
