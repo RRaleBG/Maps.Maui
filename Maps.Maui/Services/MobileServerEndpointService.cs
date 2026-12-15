@@ -1,4 +1,3 @@
-using Microsoft.Maui.Devices;
 using Microsoft.Maui.Storage;
 namespace Maps.Maui.Services;
 
@@ -13,6 +12,13 @@ public sealed class MobileServerEndpointService
         get
         {
             var value = Preferences.Default.Get(Key, DefaultBaseUrl);
+            if (Uri.TryCreate(value, UriKind.Absolute, out var saved) &&
+                (saved.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                 saved.Host.Equals("10.0.2.2", StringComparison.OrdinalIgnoreCase)))
+            {
+                value = DefaultBaseUrl;
+                Preferences.Default.Set(Key, value);
+            }
             return Normalize(value);
         }
         set => Preferences.Default.Set(Key, Normalize(value));
