@@ -385,11 +385,32 @@ public partial class MainPage : ContentPage
                 await DisplayAlert("Offline rutiranje", "Server trenutno nema objavljene offline routing pakete.", "U redu");
                 return;
             }
+
             var installed = await _offline.GetInstalledAsync();
             var labels = catalog.Select(x => $"{x.DisplayName} · {(installed.Any(i => i.Id == x.Id) ? "Instalirano" : $"{(x.GraphSizeBytes + x.PlacesSizeBytes) / 1024d / 1024d:0} MB")}").ToArray();
             var choice = await DisplayActionSheet("Offline regioni za rutiranje", "Otkaži", null, labels);
             var index = Array.IndexOf(labels, choice);
             if (index < 0) return;
+
+            if (installed.Any(i => i.Id == catalog[index].Id))
+            {
+                var action = await DisplayActionSheet(catalog[index].DisplayName, "Otkaži", null, "Zadrži", "Obriši");
+                if (action == "Obriši")
+                {
+                    await _offline.DeleteAsync(catalog[index].Id);
+                    StatusLabel.Text = $"Offline routing paket {catalog[index].DisplayName} je obrisan.";
+                }
+                else if (action == "Zadrži")
+                    StatusLabel.Text = $"Offline routing paket {catalog[index].DisplayName} je spreman za korišćenje.";
+                return;
+            }
+
+            var sizeMb = (catalog[index].GraphSizeBytes + catalog[index].PlacesSizeBytes) / 1024d / 1024d;
+            if (sizeMb > 512 && !await DisplayAlert("Veliki offline routing paket",
+                $"Paket {catalog[index].DisplayName} zauzima približno {sizeMb:0} MB. Proverite slobodan prostor i koristite Wi-Fi. Nastaviti?",
+                "Preuzmi", "Otkaži"))
+                return;
+
             var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje {catalog[index].DisplayName}: {p:P0}");
             await _offline.InstallAsync(catalog[index], progress);
             await DisplayAlert("Offline rutiranje", $"{catalog[index].DisplayName} je instaliran. Rute se mogu računati bez interneta u pokrivenom regionu.", "U redu");
@@ -407,16 +428,36 @@ public partial class MainPage : ContentPage
                 await DisplayAlert("Offline mapa", "Server trenutno nema objavljene PMTiles pakete.", "U redu");
                 return;
             }
+
             var installed = await _offlineMaps.GetInstalledAsync();
             var labels = catalog.Select(x => $"{x.DisplayName} · {(installed.Any(i => i.Id == x.Id) ? "Instalirano" : $"{x.SizeBytes / 1024d / 1024d:0} MB")}").ToArray();
             var choice = await DisplayActionSheet("Offline mape (PMTiles)", "Otkaži", null, labels);
             var index = Array.IndexOf(labels, choice);
             if (index < 0) return;
-            if (!installed.Any(i => i.Id == catalog[index].Id))
+
+            if (installed.Any(i => i.Id == catalog[index].Id))
             {
+                var action = await DisplayActionSheet(catalog[index].DisplayName, "Otkaži", null, "Aktiviraj", "Obriši");
+                if (action == "Obriši")
+                {
+                    await _offlineMaps.DeleteAsync(catalog[index].Id);
+                    await LoadLocalStyleAsync();
+                    StatusLabel.Text = $"Offline mapa {catalog[index].DisplayName} je obrisana.";
+                    return;
+                }
+                if (action != "Aktiviraj") return;
+            }
+            else
+            {
+                var sizeMb = catalog[index].SizeBytes / 1024d / 1024d;
+                if (sizeMb > 512 && !await DisplayAlert("Veliki offline paket",
+                    $"Paket {catalog[index].DisplayName} zauzima približno {sizeMb:0} MB. Preuzimanje može dugo trajati i trošiti mobilne podatke. Nastaviti?",
+                    "Preuzmi", "Otkaži"))
+                    return;
                 var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje mape: {p:P0}");
                 await _offlineMaps.InstallAsync(catalog[index], progress);
             }
+
             var style = await _offlineMaps.BuildNativeStyleAsync(catalog[index].Id);
             if (string.IsNullOrWhiteSpace(style)) throw new InvalidOperationException("Instalirani PMTiles fajl nije pronađen.");
             Map.StyleUrl = style;
