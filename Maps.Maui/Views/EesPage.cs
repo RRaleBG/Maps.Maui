@@ -18,9 +18,8 @@ public sealed class EesPage : ContentPage
         _fleetMode = fleetMode;
         Title = "EES · Šengen 90/180";
         BackgroundColor = Color.FromArgb("#061B17");
-        var refresh = new Button { Text = "Osveži", BackgroundColor = Color.FromArgb("#16483B"), TextColor = Color.FromArgb("#D1FAE5") };
-        refresh.Clicked += async (_, _) => await LoadAsync();
-        _content.Children.Add(refresh);
+        ToolbarItems.Add(new ToolbarItem("Osveži", null, async () => await LoadAsync()));
+        ToolbarItems.Add(new ToolbarItem("Zatvori", null, async () => await Navigation.PopModalAsync()));
         _content.Children.Add(_status);
         Content = new ScrollView { Content = _content };
     }
@@ -97,7 +96,7 @@ public sealed class EesPage : ContentPage
 
     private async Task AddStayAsync()
     {
-        var entered = await DisplayPromptAsync("Novi boravak", "Datum ulaska (yyyy-MM-dd):", "Dalje", "Otkaži", "2026-12-01", 10);
+        var entered = await DisplayPromptAsync("Novi boravak", "Datum ulaska (yyyy-MM-dd):", "Dalje", "Otkaži", "yyyy-MM-dd", 10);
         if (string.IsNullOrWhiteSpace(entered)) return;
         if (!DateOnly.TryParseExact(entered, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var enteredOn))
         {
@@ -109,7 +108,7 @@ public sealed class EesPage : ContentPage
         DateOnly? exitedOn = null;
         if (stillInside == "Ne")
         {
-            var exited = await DisplayPromptAsync("Novi boravak", "Datum izlaska (yyyy-MM-dd):", "Sačuvaj", "Otkaži", "2026-12-05", 10);
+            var exited = await DisplayPromptAsync("Novi boravak", "Datum izlaska (yyyy-MM-dd):", "Sačuvaj", "Otkaži", "yyyy-MM-dd", 10);
             if (string.IsNullOrWhiteSpace(exited)) return;
             if (!DateOnly.TryParseExact(exited, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) || parsed < enteredOn)
             {

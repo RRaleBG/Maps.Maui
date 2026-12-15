@@ -74,10 +74,8 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<EesDriverReport?> GetMyEesAsync(CancellationToken token = default)
         => GetAsync<EesDriverReport>("api/ees/me", token);
 
-    public Task<IReadOnlyList<EesDriverSummary>> GetEesDriversAsync(CancellationToken token = default)
-        => GetAsync<List<EesDriverSummary>>("api/ees/drivers", token).ContinueWith(
-            task => (IReadOnlyList<EesDriverSummary>)(task.Result ?? []), token,
-            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    public async Task<IReadOnlyList<EesDriverSummary>> GetEesDriversAsync(CancellationToken token = default)
+        => await GetAsync<List<EesDriverSummary>>("api/ees/drivers", token) ?? [];
 
     public async Task AddMyEesStayAsync(DateOnly enteredOn, DateOnly? exitedOn, string? note, CancellationToken token = default)
         => await PostElementAsync("api/ees/me/stays", new { enteredOn, exitedOn, note }, token);
