@@ -95,6 +95,42 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
             throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
     }
 
+    public async Task AddTripCostAsync(DriverExpenseDraft draft, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var session = await GetValidSessionAsync(token);
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(draft.Category), "Category");
+        if (draft.TripId is { } tripId) content.Add(new StringContent(tripId.ToString()), "TripId");
+        content.Add(new StringContent(draft.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Amount");
+        content.Add(new StringContent(draft.IncurredAt.ToString("O")), "IncurredAt");
+        if (!string.IsNullOrWhiteSpace(draft.Location)) content.Add(new StringContent(draft.Location), "Location");
+        if (!string.IsNullOrWhiteSpace(draft.CountryCode)) content.Add(new StringContent(draft.CountryCode), "CountryCode");
+        if (!string.IsNullOrWhiteSpace(draft.PaymentMethod)) content.Add(new StringContent(draft.PaymentMethod), "PaymentMethod");
+        if (!string.IsNullOrWhiteSpace(draft.CardLabel)) content.Add(new StringContent(draft.CardLabel), "CardLabel");
+        if (draft.Quantity is { } quantity) content.Add(new StringContent(quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Quantity");
+        if (draft.UnitPrice is { } unitPrice) content.Add(new StringContent(unitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)), "UnitPrice");
+        if (draft.OdometerKm is { } odometer) content.Add(new StringContent(odometer.ToString(System.Globalization.CultureInfo.InvariantCulture)), "OdometerKm");
+        if (draft.VehicleId is { } vehicleId) content.Add(new StringContent(vehicleId.ToString()), "VehicleId");
+        if (!string.IsNullOrWhiteSpace(draft.Notes)) content.Add(new StringContent(draft.Notes), "Notes");
+        content.Add(new StringContent(draft.Currency), "Currency");
+        content.Add(new StringContent((draft.ClientId ?? Guid.NewGuid()).ToString()), "ClientId");
+        if (draft.ReceiptBytes is { Length: > 0 } bytes)
+        {
+            var receipt = new ByteArrayContent(bytes);
+            if (!string.IsNullOrWhiteSpace(draft.ReceiptContentType))
+                receipt.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(draft.ReceiptContentType);
+            content.Add(receipt, "Receipt", draft.ReceiptFileName ?? "receipt.bin");
+        }
+
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PostAsync(endpoints.CreateUri("api/finance/costs"), content, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+    }
+
     public Task<JsonElement?> GetTripsAsync(CancellationToken token = default)
         => GetElementAsync("api/business/trips", token);
 
