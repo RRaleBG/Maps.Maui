@@ -105,7 +105,7 @@ public sealed class DriverPortalPage : ContentPage
             footer.Children.Add(incident);
             _content.Children.Add(footer);
             _content.Children.Add(MakeButton("Novi trošak / račun", async () => await AddExpenseAsync(portal)));
-            _status.Text = $"Osveženo {DateTime.Now:HH:mm}";
+            _status.Text = $"Osveženo {DateTime.Now:HH:mm}" + (_expenses.PendingCount > 0 ? $" · Troškovi na čekanju: {_expenses.PendingCount}" : string.Empty);
         }
         catch (Exception ex)
         {

@@ -32,7 +32,7 @@ public sealed class ExpenseQueueService
             await _api.AddTripCostAsync(draft, token);
             return true;
         }
-        catch (HttpRequestException ex) when (ex.StatusCode is null || (int)ex.StatusCode >= 500)
+        catch (HttpRequestException ex) when (ex.StatusCode is null || (ex.StatusCode is { } status && (int)status >= 500))
         {
             await QueueAsync(draft, token);
             return false;

@@ -133,6 +133,7 @@ public partial class MainPage : ContentPage
             StatusLabel.Text = $"Offline režim · {ex.Message}";
         }
 
+        _ = _expenses.SyncAsync();
         var roles = _session?.User.Roles ?? [];
         if (roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
         {
