@@ -20,6 +20,9 @@ public sealed class ManagePage : ContentPage
     {
         _api = api;
         _canUsers = canUsers;
+        _mode.ItemsSource = canUsers
+            ? new[] { "Flota", "Vozači", "Finansije", "Korisnici" }
+            : new[] { "Flota", "Vozači", "Finansije" };
         Title = "Upravljanje";
         BackgroundColor = Color.FromArgb("#061B17");
         _mode.SelectedIndexChanged += async (_, _) => await LoadAsync();
