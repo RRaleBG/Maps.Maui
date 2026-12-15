@@ -265,8 +265,8 @@ public partial class MainPage : ContentPage
         try
         {
             var result = await load(CancellationToken.None);
-            var text = result is null ? "Nema podataka." : FormatJson(result.Value);
-            await DisplayAlert(title, text.Length > 3500 ? text[..3500] + "…" : text, "Zatvori");
+            var rows = result is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(result.Value);
+            await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage(title, rows)));
         }
         catch (Exception ex)
         {
