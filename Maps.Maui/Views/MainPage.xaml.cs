@@ -130,6 +130,22 @@ public partial class MainPage : ContentPage
         {
             StatusLabel.Text = $"Offline režim · {ex.Message}";
         }
+        await LoadDashboardAsync();
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        try
+        {
+            var summary = await _api.GetDashboardAsync();
+            DashboardSummaryLabel.Text = summary is null ? "Operativni pregled nije dostupan." :
+                $"Ture: {summary.ActiveTrips}  ·  Vozila: {summary.ActiveVehicles}  ·  Vozači: {summary.ActiveDrivers}\n" +
+                $"Otvorena upozorenja: {summary.OpenAlerts}  ·  Nalozi na čekanju: {summary.PendingOrders}  ·  Danas: {summary.TodayRevenue:N2}";
+        }
+        catch (Exception ex)
+        {
+            DashboardSummaryLabel.Text = $"Operativni pregled: {ex.Message}";
+        }
     }
 
     private void OnSaveServerClicked(object sender, EventArgs e)

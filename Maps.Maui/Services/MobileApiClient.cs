@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using Maps.Maui.Models;
 
 namespace Maps.Maui.Services;
 
@@ -48,8 +49,8 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
         }
     }
 
-    public Task<JsonElement?> GetDashboardAsync(CancellationToken token = default)
-        => GetElementAsync("api/business/dashboard", token);
+    public Task<DashboardSummary?> GetDashboardAsync(CancellationToken token = default)
+        => GetAsync<DashboardSummary>("api/business/dashboard", token);
 
     public Task<JsonElement?> GetTripsAsync(CancellationToken token = default)
         => GetElementAsync("api/business/trips", token);
