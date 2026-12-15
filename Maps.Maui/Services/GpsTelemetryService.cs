@@ -47,6 +47,7 @@ public sealed class GpsTelemetryService
             var vehicleId = trip?.VehicleId ?? portal?.Driver?.CurrentVehicleId;
             var running = trip?.Status is "Active" or "Paused";
             await SetTripAsync(vehicleId, trip?.Id, running);
+            _ = FlushAsync();
             return portal?.Driver?.Id;
         }
         catch (Exception ex)
@@ -125,7 +126,7 @@ public sealed class GpsTelemetryService
                     lock (_sync) { _queue.Remove(next); SaveQueue(); }
                     StatusText = _queue.Count == 0 ? "GPS lokacija je sinhronizovana." : $"GPS pozicije na čekanju: {_queue.Count}";
                 }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
                 {
                     StatusText = $"Bez veze · GPS pozicije na čekanju: {_queue.Count}";
                     break;

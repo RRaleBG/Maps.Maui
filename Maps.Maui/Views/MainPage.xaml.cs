@@ -253,7 +253,7 @@ public partial class MainPage : ContentPage
     {
         StopSpeech();
         _gps.Stop();
-        _telemetry.Stop(clearQueue: true);
+        _telemetry.Stop();
         await _live.StopAsync();
         await _sessions.ClearAsync();
         _session = null;
