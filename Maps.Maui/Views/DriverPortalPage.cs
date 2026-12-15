@@ -233,7 +233,37 @@ public sealed class DriverPortalPage : ContentPage
         };
         if (payment is null) return;
 
+        decimal? quantity = null;
+        if (category == "Fuel")
+        {
+            var quantityText = await DisplayPromptAsync("Količina goriva", "Broj litara:", "Dalje", "Preskoči", "Litara", 16, Keyboard.Numeric);
+            if (!string.IsNullOrWhiteSpace(quantityText))
+            {
+                if (!decimal.TryParse(quantityText, NumberStyles.Number, CultureInfo.CurrentCulture, out var liters) &&
+                    !decimal.TryParse(quantityText, NumberStyles.Number, CultureInfo.InvariantCulture, out liters))
+                {
+                    await DisplayAlert("Trošak", "Unesite ispravnu količinu litara.", "U redu");
+                    return;
+                }
+                if (liters <= 0) return;
+                quantity = liters;
+            }
+        }
+
+        int? odometer = null;
+        var odometerText = await DisplayPromptAsync("Kilometraža", "Stanje kilometara (opciono):", "Dalje", "Preskoči", "km", 10, Keyboard.Numeric);
+        if (!string.IsNullOrWhiteSpace(odometerText))
+        {
+            if (!int.TryParse(odometerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var km) || km < 0)
+            {
+                await DisplayAlert("Trošak", "Unesite ispravnu kilometražu.", "U redu");
+                return;
+            }
+            odometer = km;
+        }
+
         var location = await DisplayPromptAsync("Lokacija", "Gde je nastao trošak?", "Dalje", "Preskoči", "Mesto ili objekat", 120);
+        var notes = await DisplayPromptAsync("Napomena", "Dodatni detalji (opciono):", "Dalje", "Preskoči", "Napomena", 250);
         var currency = await DisplayPromptAsync("Valuta", "ISO valuta (npr. EUR, RSD):", "Dalje", "Otkaži", "EUR", 3, Keyboard.Text, "EUR");
         if (string.IsNullOrWhiteSpace(currency)) return;
         currency = currency.Trim().ToUpperInvariant();
@@ -275,8 +305,8 @@ public sealed class DriverPortalPage : ContentPage
 
         var draft = new DriverExpenseDraft(
             category, portal.Trip?.Id, amount, DateTimeOffset.Now, location,
-            null, payment, null, null, null, null, portal.Trip?.VehicleId,
-            null, receiptBytes, receiptName, receiptType, currency, Guid.NewGuid());
+            null, payment, null, quantity, null, odometer, portal.Trip?.VehicleId,
+            notes, receiptBytes, receiptName, receiptType, currency, Guid.NewGuid());
         try
         {
             var sent = await _expenses.SubmitAsync(draft);
