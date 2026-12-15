@@ -50,6 +50,12 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
         }
     }
 
+    public async Task<TruckBanCalendar?> GetTruckBansAsync(CancellationToken token = default)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        return await client.GetFromJsonAsync<TruckBanCalendar>(endpoints.CreateUri("api/truck-bans"), Options, token);
+    }
+
     public Task<DashboardSummary?> GetDashboardAsync(CancellationToken token = default)
         => GetAsync<DashboardSummary>("api/business/dashboard", token);
 
