@@ -278,7 +278,9 @@ public partial class MainPage : ContentPage
     }
 
     private async void OnMessagesClicked(object sender, EventArgs e)
-        => await DisplayAlert("Poruke", "SignalR veza sa hubs/navigation-telemetry je aktivna kada je server dostupan. Razgovori i istorija poruka zahtevaju odgovarajuće API dozvole.", "U redu");
+    {
+        await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api)));
+    }
 
     private void OnNavigationClicked(object sender, EventArgs e)
     {

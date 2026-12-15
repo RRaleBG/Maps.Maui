@@ -70,6 +70,17 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> GetTripsAsync(CancellationToken token = default)
         => GetElementAsync("api/business/trips", token);
 
+    public Task<JsonElement?> GetChatAsync(CancellationToken token = default)
+        => GetElementAsync("api/chat/me", token);
+
+    public Task<JsonElement?> SendChatAsync(string message, CancellationToken token = default)
+        => PostElementAsync("api/chat/me", new { text = message }, token);
+
+    public async Task MarkChatReadAsync(CancellationToken token = default)
+    {
+        await PostElementAsync("api/chat/me/read", new { }, token);
+    }
+
     public Task<JsonElement?> GetOrdersAsync(CancellationToken token = default)
         => GetElementAsync("api/business/orders", token);
 
@@ -77,6 +88,20 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     {
         var result = await GetAsync<JsonElement>(path, token);
         return result;
+    }
+
+    private async Task<JsonElement?> PostElementAsync<T>(string path, T payload, CancellationToken token)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PostAsJsonAsync(endpoints.CreateUri(path), payload, Options, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        try { return JsonSerializer.Deserialize<JsonElement>(body, Options); }
+        catch (JsonException) { return null; }
     }
 
     private static string ReadError(string body, string? fallback)
