@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using System.Text.Json;
 
 namespace Maps.Maui.Services;
 
@@ -20,9 +21,18 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
                 { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
             .Build();
 
-        _connection.On<string>("notification", message => NotificationReceived?.Invoke(this, message));
-        _connection.On<string>("chatMessage", message => NotificationReceived?.Invoke(this, message));
+        _connection.On<JsonElement>("userMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
+        _connection.On<JsonElement>("chatMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
         await _connection.StartAsync(cancellationToken);
+    }
+
+    private static string ReadMessage(JsonElement message)
+    {
+        foreach (var key in new[] { "text", "message", "preview" })
+            if (message.ValueKind == JsonValueKind.Object &&
+                message.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
+                return value.GetString() ?? "Nova poruka";
+        return "Primljena je nova poruka.";
     }
 
     public async Task StopAsync()
