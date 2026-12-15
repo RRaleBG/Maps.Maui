@@ -1,3 +1,5 @@
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Storage;
 using Microsoft.Maui.Devices.Sensors;
 using System.Text.Json;
 using Maps.Maui.Models;

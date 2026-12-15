@@ -1,3 +1,5 @@
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Devices.Sensors;
 namespace Maps.Maui.Services;
 
 /// <summary>One foreground native GPS listener shared by map and trip telemetry UI.</summary>
