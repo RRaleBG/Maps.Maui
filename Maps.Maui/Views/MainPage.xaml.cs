@@ -24,6 +24,8 @@ public partial class MainPage : ContentPage
     private readonly OfflineRoutingService _offline;
     private readonly OfflineMapService _offlineMaps;
     private readonly TruckRoutingService _routing;
+    private TruckBanCalendar? _truckBanCalendar;
+    private TruckBanSummaryService.Result? _truckBanSummary;
     private MobileLoginResponse? _session;
     private IReadOnlyList<RouteGuidanceStep> _guidanceSteps = [];
     private int _nextGuidanceIndex;
@@ -150,6 +152,30 @@ public partial class MainPage : ContentPage
         }
 
         await LoadDashboardAsync();
+        await LoadTruckBansAsync();
+    }
+
+    private async Task LoadTruckBansAsync()
+    {
+        try
+        {
+            _truckBanCalendar = await _api.GetTruckBansAsync() ?? TruckBanSummaryService.LoadSaved();
+            if (_truckBanCalendar is not null) TruckBanSummaryService.Save(_truckBanCalendar);
+        }
+        catch (Exception)
+        {
+            _truckBanCalendar = TruckBanSummaryService.LoadSaved();
+        }
+
+        _truckBanSummary = TruckBanSummaryService.Build(_truckBanCalendar, DateTimeOffset.Now);
+        TruckBanLabel.Text = _truckBanSummary.Summary;
+        TruckBanLabel.TextColor = _truckBanSummary.ActiveNow ? Color.FromArgb("#FCA5A5") : Color.FromArgb("#A7C8BE");
+    }
+
+    private async void OnTruckBansClicked(object sender, EventArgs e)
+    {
+        _truckBanSummary ??= TruckBanSummaryService.Build(_truckBanCalendar ?? TruckBanSummaryService.LoadSaved(), DateTimeOffset.Now);
+        await DisplayAlert($"Zabrane · {_truckBanSummary.Badge}", _truckBanSummary.Details, "Zatvori");
     }
 
     private async Task LoadDashboardAsync()
