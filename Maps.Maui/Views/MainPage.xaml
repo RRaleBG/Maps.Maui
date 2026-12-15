@@ -5,37 +5,118 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:maplibre="clr-namespace:MapLibreNative.Maui.Handlers;assembly=MapLibreNative.Maui.Handlers"
     xmlns:overlays="clr-namespace:MapLibreNative.Maui.Handlers.Overlays;assembly=MapLibreNative.Maui.Handlers"
-    Title="MapLibre Native"
-    ControlTemplate="{StaticResource VersionTemplate}">
-    <maplibre:MapLibreMap
-        x:Name="Map"
-        AttributionControlPosition="BottomLeft"
-        GpsControlPosition="TopRight"
-        GpsFollowZoom="15"
-        MyLocationEnabled="False"
-        NavigationControlPosition="TopRight"
-        ShowAttributionControl="True"
-        ShowGpsControl="True"
-        ShowNavigationControls="True"
-        StyleUrl="https://demotiles.maplibre.org/style.json">
-        <overlays:Pin
-            x:Name="HomePin"
-            Address="MapLibre Native MAUI demo"
-            Label="Belgrade"
-            TintColor="#D64545" />
-        <overlays:Pin
-            x:Name="DestinationPin"
-            Address="Demo destination"
-            Label="Kalemegdan"
-            TintColor="#2864D7" />
-        <overlays:Polyline
-            x:Name="RouteLine"
-            StrokeColor="#2864D7"
-            StrokeWidth="5" />
-        <overlays:Polygon
-            x:Name="DemoArea"
-            FillColor="#5536B37E"
-            StrokeColor="#1B7F5A"
-            StrokeWidth="3" />
-    </maplibre:MapLibreMap>
+    Title="ProMap Cargo"
+    BackgroundColor="#061B17"
+    Shell.NavBarIsVisible="False">
+
+    <Grid BackgroundColor="#061B17">
+        <maplibre:MapLibreMap
+            x:Name="Map"
+            AttributionControlPosition="BottomLeft"
+            GpsControlPosition="TopRight"
+            GpsFollowZoom="15"
+            MyLocationEnabled="False"
+            NavigationControlPosition="TopRight"
+            ShowAttributionControl="True"
+            ShowGpsControl="True"
+            ShowNavigationControls="True"
+            StyleUrl="https://demotiles.maplibre.org/style.json">
+            <overlays:Pin x:Name="CurrentPin" Label="Vozilo" TintColor="#10B981" />
+            <overlays:Pin x:Name="DestinationPin" Label="Odredište" TintColor="#2DD4BF" />
+            <overlays:Polyline x:Name="RouteLine" StrokeColor="#10B981" StrokeWidth="6" />
+        </maplibre:MapLibreMap>
+
+        <Grid x:Name="LoginPanel" Padding="22" BackgroundColor="#F0061B17" IsVisible="True">
+            <ScrollView VerticalOptions="Center">
+                <VerticalStackLayout MaximumWidthRequest="460" HorizontalOptions="Center" Spacing="18">
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="PROMAP CARGO" TextColor="#5EEAD4" CharacterSpacing="3"
+                               FontAttributes="Bold" FontSize="13" />
+                        <Label Text="Mobilna navigacija" TextColor="#F0FDF4" FontSize="32"
+                               FontAttributes="Bold" />
+                        <Label Text="Native Android · MapLibre · GPS · Truck-aware" TextColor="#A7C8BE" />
+                    </VerticalStackLayout>
+                    <Border BackgroundColor="#ED082720" Stroke="#31594D" Padding="20">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="Prijava" TextColor="#F0FDF4" FontSize="20" FontAttributes="Bold" />
+                            <Entry x:Name="EmailEntry" Placeholder="E-mail adresa" Keyboard="Email"
+                                   TextColor="#F0FDF4" PlaceholderColor="#789B90" />
+                            <Entry x:Name="PasswordEntry" Placeholder="Lozinka" IsPassword="True"
+                                   TextColor="#F0FDF4" PlaceholderColor="#789B90" />
+                            <Label x:Name="LoginError" TextColor="#FCA5A5" IsVisible="False" />
+                            <Button x:Name="LoginButton" Text="Prijavi se" Clicked="OnLoginClicked"
+                                    BackgroundColor="#10B981" TextColor="#03251C" FontAttributes="Bold"
+                                    HeightRequest="50" />
+                            <ActivityIndicator x:Name="LoginProgress" IsVisible="False" IsRunning="False"
+                                               Color="#5EEAD4" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border BackgroundColor="#ED082720" Stroke="#31594D" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Server API" TextColor="#D1FAE5" FontAttributes="Bold" />
+                            <Entry x:Name="ServerEntry" Keyboard="Url" TextColor="#F0FDF4"
+                                   Placeholder="https://server:port/" PlaceholderColor="#789B90" />
+                            <Button Text="Sačuvaj adresu" Clicked="OnSaveServerClicked"
+                                    BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <Grid x:Name="AppPanel" IsVisible="False" RowDefinitions="Auto,*,Auto"
+              Padding="12,12,12,14" RowSpacing="10">
+            <Border Grid.Row="0" BackgroundColor="#ED082720" Stroke="#31594D" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="PROMAP CARGO" TextColor="#5EEAD4" FontSize="10"
+                               CharacterSpacing="2" FontAttributes="Bold" />
+                        <Label x:Name="WelcomeLabel" Text="Navigacija" TextColor="#F0FDF4"
+                               FontSize="19" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="Odjava" Clicked="OnLogoutClicked"
+                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" VerticalOptions="End" BackgroundColor="#ED082720"
+                    Stroke="#31594D" Padding="15">
+                <VerticalStackLayout Spacing="11">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="STATUS VOZILA" TextColor="#5EEAD4" FontSize="10"
+                                   CharacterSpacing="2" FontAttributes="Bold" />
+                            <Label x:Name="GpsStatus" Text="GPS nije aktivan" TextColor="#F0FDF4"
+                                   FontSize="16" FontAttributes="Bold" />
+                            <Label x:Name="Coordinates" Text="Čekam GPS signal…" TextColor="#A7C8BE"
+                                   FontSize="12" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="GPS" Clicked="OnGpsClicked"
+                                BackgroundColor="#10B981" TextColor="#03251C"
+                                VerticalOptions="Center" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
+                        <Button Text="Moje ture" Clicked="OnTripsClicked" BackgroundColor="#16483B"
+                                TextColor="#D1FAE5" />
+                        <Button Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
+                                BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
+                        <Button Text="Navigacija" Clicked="OnNavigationClicked" BackgroundColor="#10B981"
+                                TextColor="#03251C" FontAttributes="Bold" />
+                        <Button Grid.Column="1" Text="Poruke" Clicked="OnMessagesClicked"
+                                BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                    </Grid>
+                    <Label x:Name="StatusLabel" Text="Native MapLibre · Native GPS · Bez WebView-a"
+                           TextColor="#789B90" FontSize="11" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Button Text="Mapa" Clicked="OnMapTabClicked" BackgroundColor="#10B981" TextColor="#03251C" />
+                <Button Grid.Column="1" Text="Ture" Clicked="OnTripsClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                <Button Grid.Column="2" Text="Profil" Clicked="OnProfileClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" />
+            </Grid>
+        </Grid>
+    </Grid>
 </ContentPage>

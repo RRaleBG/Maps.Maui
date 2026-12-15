@@ -1,62 +1,61 @@
-using System.Collections.Generic;
+using System.Text.Json;
+using Maps.Maui.Models;
+using Maps.Maui.Services;
 using MapLibreNative.Maui.Handlers;
-using Microsoft.Maui.Devices.Sensors;
 
 namespace Maps.Maui.Views;
 
 public partial class MainPage : ContentPage
 {
-    private bool _mapInitialized;
-
-    public Location HomeLocation { get; } = new(44.8176, 20.4569);
-
-    public Location DestinationLocation { get; } = new(44.8231, 20.4489);
-
-    public List<Location> Route { get; } =
-    [
-        new(44.8176, 20.4569),
-        new(44.8199, 20.4547),
-        new(44.8218, 20.4512),
-        new(44.8231, 20.4489)
-    ];
-
-    public List<Location> Area { get; } =
-    [
-        new(44.8204, 20.4535),
-        new(44.8228, 20.4535),
-        new(44.8228, 20.4501),
-        new(44.8204, 20.4501)
-    ];
+    private readonly MobileServerEndpointService _endpoints = new();
+    private readonly MobileSessionStore _sessions = new();
+    private readonly NativeGpsService _gps = new();
+    private readonly LiveConnectionService _live;
+    private readonly MobileAuthClient _auth;
+    private readonly MobileApiClient _api;
+    private MobileLoginResponse? _session;
+    private bool _initialized;
 
     public MainPage()
     {
         InitializeComponent();
-        HomePin.Location = HomeLocation;
-        DestinationPin.Location = DestinationLocation;
-        foreach (var location in Route)
-        {
-            RouteLine.Geopath.Add(location);
-        }
-
-        foreach (var location in Area)
-        {
-            DemoArea.Geopath.Add(location);
-        }
+        _auth = new MobileAuthClient(_endpoints);
+        _api = new MobileApiClient(_endpoints, _sessions);
+        _live = new LiveConnectionService(_endpoints, _sessions);
+        ServerEntry.Text = _endpoints.BaseUrl;
+        _gps.LocationChanged += OnLocationChanged;
+        _live.NotificationReceived += (_, message) =>
+            MainThread.BeginInvokeOnMainThread(() => StatusLabel.Text = message);
+        CurrentPin.Location = new Location(44.8176, 20.4569);
+        DestinationPin.Location = new Location(45.2551, 19.8335);
+        RouteLine.Geopath.Add(new Location(44.8176, 20.4569));
+        RouteLine.Geopath.Add(new Location(45.2551, 19.8335));
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-
-        if (_mapInitialized)
-        {
-            return;
-        }
-
-        _mapInitialized = true;
-
+        if (_initialized) return;
+        _initialized = true;
         await LoadLocalStyleAsync();
-        await EnableLocationAsync();
+        try
+        {
+            _session = await _sessions.GetAsync();
+            if (_session is not null && _session.ExpiresAt > DateTimeOffset.UtcNow)
+                await ShowAppAsync();
+            else if (_session is not null)
+                await _sessions.ClearAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Session restore: {ex.Message}");
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _gps.Stop();
     }
 
     private async Task LoadLocalStyleAsync()
@@ -67,21 +66,166 @@ public partial class MainPage : ContentPage
             using var reader = new StreamReader(stream);
             Map.StyleUrl = await reader.ReadToEndAsync();
         }
-        catch (Exception exception)
+        catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"MapLibre local style failed: {exception}");
+            System.Diagnostics.Debug.WriteLine($"Map style: {ex.Message}");
         }
     }
 
-    private async Task EnableLocationAsync()
+    private async void OnLoginClicked(object sender, EventArgs e)
     {
-        var permission = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
-
-        if (permission != PermissionStatus.Granted)
+        LoginError.IsVisible = false;
+        if (string.IsNullOrWhiteSpace(EmailEntry.Text) || string.IsNullOrWhiteSpace(PasswordEntry.Text))
         {
-            permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+            ShowLoginError("Unesite e-mail adresu i lozinku.");
+            return;
         }
 
-        Map.MyLocationEnabled = permission == PermissionStatus.Granted;
+        SetBusy(true);
+        try
+        {
+            _session = await _auth.LoginAsync(EmailEntry.Text, PasswordEntry.Text);
+            await _sessions.SaveAsync(_session);
+            PasswordEntry.Text = string.Empty;
+            await ShowAppAsync();
+        }
+        catch (Exception ex)
+        {
+            ShowLoginError(ex is TaskCanceledException
+                ? "Server ne odgovara. Proverite adresu servera i internet vezu."
+                : ex.Message);
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async Task ShowAppAsync()
+    {
+        LoginPanel.IsVisible = false;
+        AppPanel.IsVisible = true;
+        WelcomeLabel.Text = _session?.User.DisplayName ?? "ProMap Cargo";
+        Map.MyLocationEnabled = true;
+        try
+        {
+            await _live.StartAsync();
+            StatusLabel.Text = "Povezano · SignalR · Native MapLibre";
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"Offline režim · {ex.Message}";
+        }
+    }
+
+    private void OnSaveServerClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            _endpoints.BaseUrl = ServerEntry.Text ?? string.Empty;
+            LoginError.IsVisible = false;
+            DisplayAlert("ProMap Cargo", "Adresa servera je sačuvana.", "U redu");
+        }
+        catch (ArgumentException ex) { ShowLoginError(ex.Message); }
+    }
+
+    private async void OnLogoutClicked(object sender, EventArgs e)
+    {
+        _gps.Stop();
+        await _live.StopAsync();
+        await _sessions.ClearAsync();
+        _session = null;
+        AppPanel.IsVisible = false;
+        LoginPanel.IsVisible = true;
+        StatusLabel.Text = "Odjavljeni ste.";
+    }
+
+    private async void OnGpsClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            GpsStatus.Text = "Pokretanje GPS-a…";
+            var active = await _gps.StartAsync();
+            GpsStatus.Text = active ? "GPS je aktivan" : "Dozvola za GPS nije odobrena";
+            Map.MyLocationEnabled = active;
+        }
+        catch (Exception ex)
+        {
+            GpsStatus.Text = "GPS nije dostupan";
+            StatusLabel.Text = ex.Message;
+        }
+    }
+
+    private async void OnTripsClicked(object sender, EventArgs e)
+        => await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+
+    private async void OnOrdersClicked(object sender, EventArgs e)
+        => await ShowApiListAsync("Nalozi", _api.GetOrdersAsync);
+
+    private async Task ShowApiListAsync(string title, Func<CancellationToken, Task<JsonElement?>> load)
+    {
+        try
+        {
+            var result = await load(CancellationToken.None);
+            var text = result is null ? "Nema podataka." : FormatJson(result.Value);
+            await DisplayAlert(title, text.Length > 3500 ? text[..3500] + "…" : text, "Zatvori");
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert(title, ex.Message, "Zatvori");
+        }
+    }
+
+    private async void OnMessagesClicked(object sender, EventArgs e)
+        => await DisplayAlert("Poruke", "SignalR veza sa hubs/navigation-telemetry je aktivna kada je server dostupan. Razgovori i istorija poruka zahtevaju odgovarajuće API dozvole.", "U redu");
+
+    private void OnNavigationClicked(object sender, EventArgs e)
+    {
+        StatusLabel.Text = "Mapa i GPS su native. Truck-routing API i GeoJSON guidance slojevi su sledeća integraciona celina.";
+        Map.MyLocationEnabled = true;
+    }
+
+    private void OnMapTabClicked(object sender, EventArgs e)
+        => StatusLabel.Text = "Native MapLibre mapa · OSM/CARTO tiles · GPS";
+
+    private async void OnProfileClicked(object sender, EventArgs e)
+        => await DisplayAlert("Profil", $"{_session?.User.DisplayName}\n{_session?.User.Email}\n{string.Join(", ", _session?.User.Roles ?? [])}", "Zatvori");
+
+    private void OnLocationChanged(object? sender, Location location)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            Coordinates.Text = $"{location.Latitude:F6}, {location.Longitude:F6} · ±{location.Accuracy ?? 0:F0} m";
+            GpsStatus.Text = "GPS signal primljen";
+            CurrentPin.Location = location;
+        });
+    }
+
+    private void ShowLoginError(string message)
+    {
+        LoginError.Text = message;
+        LoginError.IsVisible = true;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        LoginButton.IsEnabled = !busy;
+        LoginButton.Text = busy ? "Prijavljivanje…" : "Prijavi se";
+        LoginProgress.IsVisible = busy;
+        LoginProgress.IsRunning = busy;
+    }
+
+    private static string FormatJson(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+            return $"Broj stavki: {element.GetArrayLength()}\n\n" + element.EnumerateArray()
+                .Take(12).Select((item, index) => $"{index + 1}. {Summarize(item)}").Aggregate((a, b) => a + "\n" + b);
+        return JsonSerializer.Serialize(element, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    private static string Summarize(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object) return item.ToString();
+        var parts = new List<string>();
+        foreach (var property in item.EnumerateObject().Take(5))
+            parts.Add($"{property.Name}: {property.Value.ToString()}");
+        return string.Join(" · ", parts);
     }
 }

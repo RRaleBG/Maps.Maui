@@ -1,0 +1,63 @@
+namespace Maps.Maui.Services;
+
+/// <summary>One foreground native GPS listener shared by map and trip telemetry UI.</summary>
+public sealed class NativeGpsService
+{
+    public event EventHandler<Location>? LocationChanged;
+    public Location? LastLocation { get; private set; }
+    public bool IsRunning { get; private set; }
+
+    public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
+    {
+        var permission = await Permissions.CheckStatusAsync<Permissions.LocationWhenInUse>();
+        if (permission != PermissionStatus.Granted)
+            permission = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+        if (permission != PermissionStatus.Granted) return false;
+
+        try
+        {
+            var current = await Geolocation.Default.GetLocationAsync(
+                new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(10)), cancellationToken);
+            if (current is not null) Publish(current);
+
+            if (!IsRunning)
+            {
+                Geolocation.Default.LocationChanged += OnLocationChanged;
+                Geolocation.Default.ListeningFailed += OnListeningFailed;
+                IsRunning = await Geolocation.Default.StartListeningForegroundAsync(
+                    new GeolocationListeningRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(1)));
+            }
+            return IsRunning || LastLocation is not null;
+        }
+        catch (FeatureNotEnabledException)
+        {
+            throw new InvalidOperationException("Uključite GPS/lokaciju na uređaju.");
+        }
+    }
+
+    public void Stop()
+    {
+        Geolocation.Default.LocationChanged -= OnLocationChanged;
+        Geolocation.Default.ListeningFailed -= OnListeningFailed;
+        if (IsRunning)
+        {
+            try { Geolocation.Default.StopListeningForeground(); } catch (Exception) { }
+        }
+        IsRunning = false;
+    }
+
+    private void OnLocationChanged(object? sender, GeolocationLocationChangedEventArgs e) => Publish(e.Location);
+
+    private void OnListeningFailed(object? sender, GeolocationListeningFailedEventArgs e)
+    {
+        IsRunning = false;
+        Geolocation.Default.LocationChanged -= OnLocationChanged;
+        Geolocation.Default.ListeningFailed -= OnListeningFailed;
+    }
+
+    private void Publish(Location location)
+    {
+        LastLocation = location;
+        LocationChanged?.Invoke(this, location);
+    }
+}
