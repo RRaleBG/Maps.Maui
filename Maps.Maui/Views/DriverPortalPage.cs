@@ -1,0 +1,228 @@
+using Maps.Maui.Models;
+using Maps.Maui.Services;
+using Microsoft.Maui.Devices.Sensors;
+
+namespace Maps.Maui.Views;
+
+/// <summary>Native driver workspace: active trip, stops, EES and financial summary.</summary>
+public sealed class DriverPortalPage : ContentPage
+{
+    private readonly MobileApiClient _api;
+    private readonly Action<Location>? _navigateTo;
+    private readonly VerticalStackLayout _content = new() { Spacing = 12, Padding = new Thickness(14) };
+    private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
+
+    public DriverPortalPage(MobileApiClient api, Action<Location>? navigateTo = null)
+    {
+        _api = api;
+        _navigateTo = navigateTo;
+        Title = "Moja tura";
+        BackgroundColor = Color.FromArgb("#061B17");
+        Content = new ScrollView { Content = _content };
+        ToolbarItems.Add(new ToolbarItem("Osveži", null, async () => await LoadAsync()));
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _status.Text = "Učitavanje podataka vozača…";
+            _content.Children.Clear();
+            _content.Children.Add(_status);
+            var portal = await _api.GetDriverPortalAsync();
+            if (portal is null) throw new InvalidDataException("Server nije vratio vozački portal.");
+
+            AddSection("VOZAČ", portal.Driver?.FullName ?? "Vozački nalog");
+            if (portal.Trip is { } trip)
+            {
+                AddSection($"TURA {trip.TripNumber}", $"{trip.Route ?? "Ruta nije definisana"}\nStatus: {TripStatus(trip.Status)} · Napredak: {trip.RouteProgressPercent:0}%");
+                AddTripActions(trip);
+            }
+            else
+            {
+                AddSection("TRENUTNO NEMA TURE", "Dispečer još nije dodelio aktivnu ili planiranu turu.");
+            }
+
+            if (portal.PendingRoute is { } pending)
+                AddSection("NOVA RUTA OD DISPEČERA", $"Status: {pending.Status} · Primljena: {pending.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}");
+
+            AddSection("STANICE I ISPORUKE", "");
+            foreach (var stop in (portal.Stops ?? []).OrderBy(s => s.Sequence))
+                _content.Children.Add(BuildStopCard(stop));
+
+            if (portal.EuStay is { } stay)
+                AddSection("EU 90/180 · EES", $"{stay.StatusText}\nIskorišćeno: {stay.DaysUsed} dana · Preostalo: {stay.DaysRemaining} dana" +
+                    (stay.CanStayUntil is { } until ? $"\nBoravak do: {until:dd.MM.yyyy}" : string.Empty));
+
+            if (portal.Financial is { } money)
+                AddSection("FINANSIJE TURE", $"Budžet: {Amount(money.BudgetAmount, money.Currency)} · Potrošeno: {Amount(money.SpentAmount, money.Currency)}\n" +
+                    $"Isplaćeno: {Amount(money.PaidOutAmount, money.Currency)} · Na čekanju: {Amount(money.PendingAmount, money.Currency)}");
+
+            if (!string.IsNullOrWhiteSpace(portal.Notes))
+                AddSection("NAPOMENE DISPEČERA", portal.Notes);
+
+            if (portal.Trips is { Count: > 0 } trips)
+            {
+                AddSection("ISTORIJA TURA", string.Join("\n", trips.Take(8).Select(t =>
+                    $"{t.TripNumber ?? t.Id.ToString("N")[..8]} · {TripStatus(t.Status ?? "")} · {t.Route ?? "—"}")));
+            }
+
+            if (portal.VehicleRepairs is { Count: > 0 } repairs)
+                AddSection("SERVIS VOZILA", string.Join("\n", repairs.Take(5).Select(r =>
+                    $"{r.OccurredAt.ToLocalTime():dd.MM.yyyy} · {r.Title ?? r.Kind ?? "Servis"} · {r.Status ?? "—"}")));
+
+            var footer = new HorizontalStackLayout { Spacing = 8 };
+            var history = MakeButton("Istorija vožnji", async () => await ShowHistoryAsync());
+            var incident = MakeButton("Prijavi problem", async () => await ReportIncidentAsync());
+            footer.Children.Add(history);
+            footer.Children.Add(incident);
+            _content.Children.Add(footer);
+            _status.Text = $"Osveženo {DateTime.Now:HH:mm}";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = ex.Message;
+        }
+    }
+
+    private void AddTripActions(DriverPortalTrip trip)
+    {
+        var actions = new HorizontalStackLayout { Spacing = 8 };
+        if (trip.Status.Equals("Planned", StringComparison.OrdinalIgnoreCase))
+            actions.Children.Add(MakeButton("Započni turu", async () =>
+            {
+                await _api.StartTripAsync(trip.Id);
+                await LoadAsync();
+            }));
+        if (trip.Status is "Active" or "Paused")
+            actions.Children.Add(MakeButton(trip.Status == "Paused" ? "Nastavi vožnju" : "Pauza", async () =>
+            {
+                await _api.ToggleTripPauseAsync();
+                await LoadAsync();
+            }));
+        _content.Children.Add(actions);
+    }
+
+    private View BuildStopCard(DriverPortalStop stop)
+    {
+        var location = string.Join(", ", new[] { stop.Address, stop.City, stop.CountryCode }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var details = new VerticalStackLayout { Spacing = 4 };
+        details.Children.Add(new Label
+        {
+            Text = $"{stop.Sequence}. {stop.Name}",
+            FontSize = 15,
+            FontAttributes = FontAttributes.Bold,
+            TextColor = Color.FromArgb("#F0FDF4")
+        });
+        details.Children.Add(new Label
+        {
+            Text = $"{stop.Type} · {StopStatus(stop.Status)}",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#5EEAD4")
+        });
+        if (!string.IsNullOrWhiteSpace(location))
+            details.Children.Add(new Label { Text = location, FontSize = 12, TextColor = Color.FromArgb("#A7C8BE") });
+        if (!string.IsNullOrWhiteSpace(stop.Notes))
+            details.Children.Add(new Label { Text = stop.Notes, FontSize = 12, TextColor = Color.FromArgb("#A7C8BE") });
+
+        var actions = new HorizontalStackLayout { Spacing = 8 };
+        if (stop.Latitude is { } lat && stop.Longitude is { } lon)
+            actions.Children.Add(MakeButton("Navigiraj", () => _navigateTo?.Invoke(new Location(lat, lon))));
+        if (stop.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
+            actions.Children.Add(MakeButton("Stigao sam", async () =>
+            {
+                await _api.UpdateStopAsync(stop.Id, arrive: true);
+                await LoadAsync();
+            }));
+        if (stop.Status.Equals("Arrived", StringComparison.OrdinalIgnoreCase))
+            actions.Children.Add(MakeButton("Završi stanicu", async () =>
+            {
+                await _api.UpdateStopAsync(stop.Id, arrive: false);
+                await LoadAsync();
+            }));
+        details.Children.Add(actions);
+
+        return new Border
+        {
+            BackgroundColor = Color.FromArgb("#102D26"),
+            Stroke = Color.FromArgb("#31594D"),
+            Padding = 12,
+            Content = details
+        };
+    }
+
+    private async Task ShowHistoryAsync()
+    {
+        try
+        {
+            var history = await _api.GetDriverHistoryAsync();
+            var rows = history is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(history.Value);
+            await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Istorija vožnji", rows)));
+        }
+        catch (Exception ex) { await DisplayAlert("Istorija", ex.Message, "Zatvori"); }
+    }
+
+    private async Task ReportIncidentAsync()
+    {
+        var message = await DisplayPromptAsync("Prijava problema", "Opišite problem ili incident:", "Pošalji", "Otkaži", "Opis događaja", 500);
+        if (string.IsNullOrWhiteSpace(message)) return;
+        var severity = await DisplayActionSheet("Ozbiljnost", "Otkaži", null, "Low", "Medium", "High", "Critical");
+        if (severity == "Otkaži" || string.IsNullOrWhiteSpace(severity)) return;
+        try
+        {
+            await _api.ReportIncidentAsync(message, severity);
+            await DisplayAlert("Prijava", "Incident je poslat dispečeru.", "U redu");
+        }
+        catch (Exception ex) { await DisplayAlert("Prijava", ex.Message, "Zatvori"); }
+    }
+
+    private void AddSection(string title, string body)
+    {
+        var stack = new VerticalStackLayout { Spacing = 5 };
+        stack.Children.Add(new Label { Text = title, FontSize = 10, CharacterSpacing = 1.5, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#5EEAD4") });
+        if (!string.IsNullOrWhiteSpace(body))
+            stack.Children.Add(new Label { Text = body, FontSize = 14, TextColor = Color.FromArgb("#F0FDF4"), LineBreakMode = LineBreakMode.WordWrap });
+        _content.Children.Add(new Border { BackgroundColor = Color.FromArgb("#102D26"), Stroke = Color.FromArgb("#31594D"), Padding = 12, Content = stack });
+    }
+
+    private static Button MakeButton(string text, Func<Task> action)
+    {
+        var button = new Button { Text = text, BackgroundColor = Color.FromArgb("#10B981"), TextColor = Color.FromArgb("#03251C"), FontSize = 12, Padding = new Thickness(12, 7) };
+        button.Clicked += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            try { await action(); }
+            finally { button.IsEnabled = true; }
+        };
+        return button;
+    }
+
+    private static string TripStatus(string status) => status switch
+    {
+        "Planned" => "Planirana",
+        "Active" => "Aktivna",
+        "Paused" => "Pauza",
+        "Completed" => "Završena",
+        "Cancelled" => "Otkazana",
+        _ => status
+    };
+
+    private static string StopStatus(string status) => status switch
+    {
+        "Pending" => "Čeka dolazak",
+        "Arrived" => "Stigli ste",
+        "Completed" => "Završeno",
+        "Skipped" => "Preskočeno",
+        _ => status
+    };
+
+    private static string Amount(decimal? amount, string currency)
+        => amount is null ? "—" : $"{amount.Value:N2} {currency}";
+    private static string Amount(decimal amount, string currency) => $"{amount:N2} {currency}";
+}

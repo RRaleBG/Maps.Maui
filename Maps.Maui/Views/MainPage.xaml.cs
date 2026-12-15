@@ -319,7 +319,19 @@ public partial class MainPage : ContentPage
     }
 
     private async void OnTripsClicked(object sender, EventArgs e)
-        => await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+    {
+        if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+        {
+            var page = new DriverPortalPage(_api, location =>
+            {
+                DestinationEntry.Text = $"{location.Latitude.ToString(CultureInfo.InvariantCulture)}, {location.Longitude.ToString(CultureInfo.InvariantCulture)}";
+                DisplayAlert("Navigacija", "Stanica je postavljena kao odredište. Pokrenite izračunavanje rute.", "U redu");
+            });
+            await Navigation.PushModalAsync(new NavigationPage(page));
+            return;
+        }
+        await ShowApiListAsync("Moje ture", _api.GetTripsAsync);
+    }
 
     private async void OnOrdersClicked(object sender, EventArgs e)
         => await ShowApiListAsync("Nalozi", _api.GetOrdersAsync);
