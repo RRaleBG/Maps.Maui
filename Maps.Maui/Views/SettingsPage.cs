@@ -60,8 +60,16 @@ public sealed class SettingsPage : ContentPage
     {
         try
         {
-            await SaveServerAsync();
-            if (!Uri.TryCreate(_endpoints.BaseUrl, UriKind.Absolute, out _)) return;
+            try
+            {
+                _endpoints.BaseUrl = _server.Text ?? string.Empty;
+                _server.Text = _endpoints.BaseUrl;
+            }
+            catch (Exception ex)
+            {
+                _status.Text = ex.Message;
+                return;
+            }
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
             var watch = System.Diagnostics.Stopwatch.StartNew();
             using var response = await client.GetAsync(_endpoints.CreateUri("api/health"));
