@@ -140,6 +140,21 @@ public partial class MainPage : ContentPage
         }
     }
 
+    private async Task LoadDashboardAsync()
+    {
+        try
+        {
+            var summary = await _api.GetDashboardAsync();
+            DashboardSummaryLabel.Text = summary is null ? "Operativni pregled nije dostupan." :
+                $"Aktivne ture: {summary.ActiveTrips} · Vozila: {summary.ActiveVehicles} · Vozači: {summary.ActiveDrivers}\n" +
+                $"Upozorenja: {summary.OpenAlerts} · Nalozi na čekanju: {summary.PendingOrders} · Danas: {summary.TodayRevenue:N2}";
+        }
+        catch (Exception ex)
+        {
+            DashboardSummaryLabel.Text = $"Operativni pregled: {ex.Message}";
+        }
+    }
+
     private void OnSaveServerClicked(object sender, EventArgs e)
     {
         try
