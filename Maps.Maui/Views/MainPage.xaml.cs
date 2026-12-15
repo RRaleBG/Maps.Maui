@@ -138,6 +138,8 @@ public partial class MainPage : ContentPage
         {
             await _live.JoinCompanyAsync();
         }
+
+        await LoadDashboardAsync();
     }
 
     private async Task LoadDashboardAsync()
@@ -169,7 +171,7 @@ public partial class MainPage : ContentPage
     private async void OnLogoutClicked(object sender, EventArgs e)
     {
         _gps.Stop();
-        _telemetry.Stop();
+        _telemetry.Stop(clearQueue: true);
         await _live.StopAsync();
         await _sessions.ClearAsync();
         _session = null;
@@ -303,7 +305,7 @@ public partial class MainPage : ContentPage
 
     private async void OnMessagesClicked(object sender, EventArgs e)
     {
-        await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api)));
+        await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api, _live)));
     }
 
     private async void OnNavigationClicked(object sender, EventArgs e)
