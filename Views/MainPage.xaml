@@ -78,7 +78,8 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" VerticalOptions="End" BackgroundColor="#ED082720"
+            <ScrollView Grid.Row="1" VerticalOptions="Fill" VerticalScrollBarVisibility="Always">
+            <Border VerticalOptions="End" BackgroundColor="#ED082720"
                     Stroke="#31594D" Padding="15">
                 <VerticalStackLayout Spacing="11">
                     <Grid ColumnDefinitions="*,Auto">
@@ -180,11 +181,14 @@
                            TextColor="#789B90" FontSize="11" />
                 </VerticalStackLayout>
             </Border>
+            </ScrollView>
 
-            <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                <Button Text="Mapa" Clicked="OnMapTabClicked" BackgroundColor="#10B981" TextColor="#03251C" />
-                <Button Grid.Column="1" Text="Ture" Clicked="OnTripsClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" />
-                <Button Grid.Column="2" Text="Profil" Clicked="OnProfileClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" />
+            <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4">
+                <Button Text="Operacije" Clicked="OnMapTabClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" FontSize="10" Padding="3,8" />
+                <Button Grid.Column="1" Text="Mapa" Clicked="OnNavigationClicked" BackgroundColor="#10B981" TextColor="#03251C" FontSize="10" Padding="3,8" />
+                <Button Grid.Column="2" Text="Tura" Clicked="OnTripsClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" FontSize="10" Padding="3,8" />
+                <Button Grid.Column="3" Text="Poruke" Clicked="OnMessagesClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" FontSize="10" Padding="3,8" />
+                <Button Grid.Column="4" Text="Profil" Clicked="OnProfileClicked" BackgroundColor="#16483B" TextColor="#D1FAE5" FontSize="10" Padding="3,8" />
             </Grid>
         </Grid>
     </Grid>
