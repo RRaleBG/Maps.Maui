@@ -1,0 +1,91 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Maps.Maui.Models;
+
+namespace Maps.Maui.Services;
+
+/// <summary>Offline PMTiles basemaps. Tile storage is independent from offline route graphs.</summary>
+public sealed class OfflineMapService(MobileServerEndpointService endpoints)
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    { PropertyNameCaseInsensitive = true };
+    private readonly string _root = Path.Combine(FileSystem.AppDataDirectory, "offline-maps");
+    private readonly string _manifest = Path.Combine(FileSystem.AppDataDirectory, "offline-maps", "manifest.json");
+
+    public async Task<IReadOnlyList<MapPackageCatalogItem>> GetCatalogAsync(CancellationToken token = default)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        return await http.GetFromJsonAsync<List<MapPackageCatalogItem>>(endpoints.CreateUri("api/map-packages"), Options, token) ?? [];
+    }
+
+    public async Task<IReadOnlyList<InstalledMapPackage>> GetInstalledAsync(CancellationToken token = default)
+    {
+        if (!File.Exists(_manifest)) return [];
+        try
+        {
+            await using var stream = File.OpenRead(_manifest);
+            var result = await JsonSerializer.DeserializeAsync<List<InstalledMapPackage>>(stream, Options, token);
+            return (result ?? []).Where(x => File.Exists(x.FilePath)).ToArray();
+        }
+        catch (JsonException) { return []; }
+    }
+
+    public async Task<InstalledMapPackage> InstallAsync(MapPackageCatalogItem item, IProgress<double>? progress = null, CancellationToken token = default)
+    {
+        Directory.CreateDirectory(_root);
+        var safeName = new string(item.FileName.Where(c => char.IsLetterOrDigit(c) || c is '.' or '-' or '_').ToArray());
+        if (string.IsNullOrWhiteSpace(safeName) || !safeName.EndsWith(".pmtiles", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Neispravno ime PMTiles paketa.");
+        var path = Path.Combine(_root, safeName);
+        var temp = path + ".part";
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+        using var response = await http.GetAsync(endpoints.CreateUri(item.DownloadUrl), HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength ?? 0L;
+        await using (var input = await response.Content.ReadAsStreamAsync(token))
+        await using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 262144, true))
+        {
+            var buffer = new byte[262144];
+            long done = 0;
+            int count;
+            while ((count = await input.ReadAsync(buffer, token)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, count), token);
+                done += count;
+                if (total > 0) progress?.Report((double)done / total);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(item.Sha256))
+        {
+            await using var file = File.OpenRead(temp);
+            var actual = Convert.ToHexString(await SHA256.HashDataAsync(file, token));
+            if (!actual.Equals(item.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(temp);
+                throw new InvalidDataException("SHA-256 provera PMTiles paketa nije uspela.");
+            }
+        }
+        File.Move(temp, path, true);
+        var installed = new InstalledMapPackage(item.Id, item.DisplayName, path, new FileInfo(path).Length, DateTime.UtcNow);
+        var all = (await GetInstalledAsync(token)).Where(x => !string.Equals(x.Id, item.Id, StringComparison.OrdinalIgnoreCase))
+            .Append(installed).ToArray();
+        await File.WriteAllTextAsync(_manifest, JsonSerializer.Serialize(all, Options), token);
+        progress?.Report(1);
+        return installed;
+    }
+
+    public async Task<string?> BuildNativeStyleAsync(string packageId, CancellationToken token = default)
+    {
+        var package = (await GetInstalledAsync(token)).FirstOrDefault(x => string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase));
+        if (package is null) return null;
+        await using var stream = await FileSystem.OpenAppPackageFileAsync("promap-dark3.json");
+        using var reader = new StreamReader(stream);
+        var style = await reader.ReadToEndAsync(token);
+        style = style.Replace("__PROMAP_PM_TILES_URL__", new Uri(package.FilePath).AbsoluteUri, StringComparison.Ordinal);
+        style = style.Replace("\"glyphs\": \"/fonts/{fontstack}/{range}.pbf\"",
+            "\"glyphs\": \"" + endpoints.CreateUri("fonts/{fontstack}/{range}.pbf").AbsoluteUri + "\"",
+            StringComparison.Ordinal);
+        return style;
+    }
+}

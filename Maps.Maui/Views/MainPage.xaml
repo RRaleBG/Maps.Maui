@@ -102,7 +102,7 @@
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Button Text="Izračunaj kamionsku rutu" Clicked="OnCalculateRouteClicked"
                                 BackgroundColor="#10B981" TextColor="#03251C" FontAttributes="Bold" />
-                        <Button Grid.Column="1" Text="Offline mape" Clicked="OnOfflineMapsClicked"
+                        <Button Grid.Column="1" Text="Offline rute" Clicked="OnOfflineMapsClicked"
                                 BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">

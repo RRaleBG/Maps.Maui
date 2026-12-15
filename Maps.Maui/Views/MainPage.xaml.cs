@@ -14,7 +14,7 @@ public partial class MainPage : ContentPage
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
     private readonly MobileApiClient _api;
-    private readonly OfflineRoutingService _offline;
+    private readonly OfflineRoutingService _offline;\n    private readonly OfflineMapService _offlineMaps;
     private readonly TruckRoutingService _routing;
     private MobileLoginResponse? _session;
     private bool _initialized;
@@ -24,7 +24,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
-        _offline = new OfflineRoutingService(_endpoints);
+        _offline = new OfflineRoutingService(_endpoints);\n        _offlineMaps = new OfflineMapService(_endpoints);
         _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
