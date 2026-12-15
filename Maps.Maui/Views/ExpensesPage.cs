@@ -42,7 +42,7 @@ public sealed class ExpensesPage : ContentPage
                 .Concat(portal?.Financial?.Costs ?? [])
                 .GroupBy(x => x.Id).Select(x => x.First())
                 .OrderByDescending(x => x.At).ToArray();
-            var pending = _queue.GetPendingDrafts();
+            var pending = await _queue.GetPendingDraftsAsync();
             AddCard("PREGLED", $"Evidentirano: {costs.Length} · Čeka slanje: {pending.Count}");
             if (pending.Count > 0)
             {
