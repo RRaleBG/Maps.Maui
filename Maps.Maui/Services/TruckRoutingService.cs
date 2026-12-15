@@ -141,9 +141,26 @@ public sealed class TruckRoutingService(
                         speedLimits.Add(new RouteSpeedLimit(from.GetDouble(), kmh.GetInt32()));
                 }
             }
-            var isTruckSafe = root.TryGetProperty("isTruckSafe", out var safeValue) && safeValue.GetBoolean();
-            var warning = isTruckSafe ? null :
-                "Server nije potvrdio da je ruta bez ograničenja za izabrano vozilo. Proverite upozorenja pre polaska.";
+            var isTruckSafe = root.TryGetProperty("isTruckSafe", out var safeValue) &&
+                safeValue.ValueKind == JsonValueKind.True;
+            string? warning = null;
+            if (!isTruckSafe)
+            {
+                warning = "Server nije potvrdio da je ruta bez ograničenja za izabrano vozilo. Proverite upozorenja pre polaska.";
+                if (root.TryGetProperty("violations", out var violations) && violations.ValueKind == JsonValueKind.Array &&
+                    violations.GetArrayLength() > 0)
+                {
+                    var details = violations.EnumerateArray().Take(3).Select(v =>
+                    {
+                        var name = v.TryGetProperty("name", out var n) ? n.GetString() : null;
+                        var reason = v.TryGetProperty("reason", out var r) ? r.GetString() : null;
+                        var type = v.TryGetProperty("type", out var t) ? t.GetString() : null;
+                        return string.Join(" — ", new[] { name, reason, type }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                    }).Where(x => !string.IsNullOrWhiteSpace(x));
+                    var summary = string.Join("; ", details);
+                    if (summary.Length > 0) warning += " Ograničenja: " + summary + ".";
+                }
+            }
             return new TruckRouteResult(points,
                 route.TryGetProperty("distance", out var distance) ? distance.GetDouble() : 0,
                 route.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
