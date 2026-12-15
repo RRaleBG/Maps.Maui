@@ -145,6 +145,8 @@ public partial class MainPage : ContentPage
             role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
             role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
         ManageButton.IsVisible = NewTripButton.IsVisible;
+        OrdersButton.IsVisible = NewTripButton.IsVisible;
+        EesButton.IsVisible = NewTripButton.IsVisible || _session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true;
         ExpensesButton.IsVisible = _session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true;
         DriverMessagesButton.IsVisible = ExpensesButton.IsVisible;
         Map.MyLocationEnabled = true;
@@ -388,11 +390,6 @@ public partial class MainPage : ContentPage
             var choice = await DisplayActionSheet("Offline regioni za rutiranje", "Otkaži", null, labels);
             var index = Array.IndexOf(labels, choice);
             if (index < 0) return;
-            var sizeMb = (catalog[index].GraphSizeBytes + catalog[index].PlacesSizeBytes) / 1024d / 1024d;
-            if (sizeMb > 512 && !await DisplayAlert("Veliki offline routing paket",
-                $"Paket {catalog[index].DisplayName} zauzima približno {sizeMb:0} MB. Proverite slobodan prostor i koristite Wi-Fi. Nastaviti?",
-                "Preuzmi", "Otkaži"))
-                return;
             var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje {catalog[index].DisplayName}: {p:P0}");
             await _offline.InstallAsync(catalog[index], progress);
             await DisplayAlert("Offline rutiranje", $"{catalog[index].DisplayName} je instaliran. Rute se mogu računati bez interneta u pokrivenom regionu.", "U redu");
@@ -417,11 +414,6 @@ public partial class MainPage : ContentPage
             if (index < 0) return;
             if (!installed.Any(i => i.Id == catalog[index].Id))
             {
-                var sizeMb = catalog[index].SizeBytes / 1024d / 1024d;
-                if (sizeMb > 512 && !await DisplayAlert("Veliki offline paket",
-                    $"Paket {catalog[index].DisplayName} zauzima približno {sizeMb:0} MB. Preuzimanje može dugo trajati i trošiti mobilne podatke. Nastaviti?",
-                    "Preuzmi", "Otkaži"))
-                    return;
                 var progress = new Progress<double>(p => StatusLabel.Text = $"Preuzimanje mape: {p:P0}");
                 await _offlineMaps.InstallAsync(catalog[index], progress);
             }
