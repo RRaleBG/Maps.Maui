@@ -1,3 +1,4 @@
+using Microsoft.Maui.Devices.Sensors;
 using System.Text.Json;
 using Maps.Maui.Models;
 using Maps.Maui.Services;
@@ -12,7 +13,9 @@ public partial class MainPage : ContentPage
     private readonly NativeGpsService _gps = new();
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
-    private readonly MobileApiClient _api;\n    private readonly OfflineRoutingService _offline;\n    private readonly TruckRoutingService _routing;
+    private readonly MobileApiClient _api;
+    private readonly OfflineRoutingService _offline;
+    private readonly TruckRoutingService _routing;
     private MobileLoginResponse? _session;
     private bool _initialized;
 
@@ -20,7 +23,9 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
-        _api = new MobileApiClient(_endpoints, _sessions);\n        _offline = new OfflineRoutingService(_endpoints);\n        _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
+        _api = new MobileApiClient(_endpoints, _sessions);
+        _offline = new OfflineRoutingService(_endpoints);
+        _routing = new TruckRoutingService(_endpoints, _sessions, _offline);
         _live = new LiveConnectionService(_endpoints, _sessions);
         ServerEntry.Text = _endpoints.BaseUrl;
         _gps.LocationChanged += OnLocationChanged;
@@ -239,7 +244,9 @@ public partial class MainPage : ContentPage
         => StatusLabel.Text = "Native MapLibre mapa · OSM/CARTO tiles · GPS";
 
     private async void OnProfileClicked(object sender, EventArgs e)
-        => await DisplayAlert("Profil", $"{_session?.User.DisplayName}\n{_session?.User.Email}\n{string.Join(", ", _session?.User.Roles ?? [])}", "Zatvori");
+        => await DisplayAlert("Profil", $"{_session?.User.DisplayName}
+{_session?.User.Email}
+{string.Join(", ", _session?.User.Roles ?? [])}", "Zatvori");
 
     private void OnLocationChanged(object? sender, Location location)
     {
@@ -268,8 +275,11 @@ public partial class MainPage : ContentPage
     private static string FormatJson(JsonElement element)
     {
         if (element.ValueKind == JsonValueKind.Array)
-            return $"Broj stavki: {element.GetArrayLength()}\n\n" + element.EnumerateArray()
-                .Take(12).Select((item, index) => $"{index + 1}. {Summarize(item)}").Aggregate((a, b) => a + "\n" + b);
+            return $"Broj stavki: {element.GetArrayLength()}
+
+" + element.EnumerateArray()
+                .Take(12).Select((item, index) => $"{index + 1}. {Summarize(item)}").Aggregate((a, b) => a + "
+" + b);
         return JsonSerializer.Serialize(element, new JsonSerializerOptions { WriteIndented = true });
     }
 
