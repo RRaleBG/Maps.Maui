@@ -47,8 +47,11 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         VoiceGuidanceSwitch.Toggled += (_, args) =>
         {
+            Preferences.Default.Set("promap_voice_guidance", args.Value);
             if (!args.Value) StopSpeech();
         };
+        FollowGpsSwitch.Toggled += (_, args) =>
+            Preferences.Default.Set("promap_follow_gps", args.Value);
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
         _expenses = new ExpenseQueueService(_api, _sessions);
