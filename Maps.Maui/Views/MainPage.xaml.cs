@@ -19,6 +19,7 @@ public partial class MainPage : ContentPage
     private readonly LiveConnectionService _live;
     private readonly MobileAuthClient _auth;
     private readonly MobileApiClient _api;
+    private readonly ExpenseQueueService _expenses;
     private readonly OfflineRoutingService _offline;
     private readonly OfflineMapService _offlineMaps;
     private readonly TruckRoutingService _routing;
@@ -34,6 +35,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
+        _expenses = new ExpenseQueueService(_api);
         _telemetry = new GpsTelemetryService(_gps, _api);
         _telemetry.StatusChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
             TelemetryStatusLabel.Text = _telemetry.StatusText);
@@ -336,7 +338,7 @@ public partial class MainPage : ContentPage
     {
         if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
         {
-            var page = new DriverPortalPage(_api, location =>
+            var page = new DriverPortalPage(_api, _expenses, location =>
             {
                 DestinationEntry.Text = $"{location.Latitude.ToString(CultureInfo.InvariantCulture)}, {location.Longitude.ToString(CultureInfo.InvariantCulture)}";
                 StatusLabel.Text = "Stanica je postavljena kao odredište. Pokrenite izračunavanje rute.";

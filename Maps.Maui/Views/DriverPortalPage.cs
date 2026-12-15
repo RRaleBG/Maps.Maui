@@ -1,6 +1,7 @@
 using Maps.Maui.Models;
 using Maps.Maui.Services;
 using Microsoft.Maui.Devices.Sensors;
+using System.Globalization;
 
 namespace Maps.Maui.Views;
 
@@ -8,13 +9,15 @@ namespace Maps.Maui.Views;
 public sealed class DriverPortalPage : ContentPage
 {
     private readonly MobileApiClient _api;
+    private readonly ExpenseQueueService _expenses;
     private readonly Action<Location>? _navigateTo;
     private readonly VerticalStackLayout _content = new() { Spacing = 12, Padding = new Thickness(14) };
     private readonly Label _status = new() { TextColor = Color.FromArgb("#A7C8BE"), FontSize = 11 };
 
-    public DriverPortalPage(MobileApiClient api, Action<Location>? navigateTo = null)
+    public DriverPortalPage(MobileApiClient api, ExpenseQueueService expenses, Action<Location>? navigateTo = null)
     {
         _api = api;
+        _expenses = expenses;
         _navigateTo = navigateTo;
         Title = "Moja tura";
         BackgroundColor = Color.FromArgb("#061B17");
@@ -26,6 +29,7 @@ public sealed class DriverPortalPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _ = _expenses.SyncAsync();
         await LoadAsync();
     }
 
@@ -100,6 +104,7 @@ public sealed class DriverPortalPage : ContentPage
             footer.Children.Add(history);
             footer.Children.Add(incident);
             _content.Children.Add(footer);
+            _content.Children.Add(MakeButton("Novi trošak / račun", async () => await AddExpenseAsync(portal)));
             _status.Text = $"Osveženo {DateTime.Now:HH:mm}";
         }
         catch (Exception ex)
@@ -176,6 +181,107 @@ public sealed class DriverPortalPage : ContentPage
             Padding = 12,
             Content = details
         };
+    }
+
+    private async Task AddExpenseAsync(DriverPortal portal)
+    {
+        var categoryLabel = await DisplayActionSheet("Vrsta troška", "Otkaži", null,
+            "Gorivo", "Putarina", "Parking", "Servis", "Ostalo");
+        var category = categoryLabel switch
+        {
+            "Gorivo" => "Fuel",
+            "Putarina" => "Toll",
+            "Parking" => "Parking",
+            "Servis" => "Repair",
+            "Ostalo" => "Other",
+            _ => null
+        };
+        if (category is null) return;
+
+        var amountText = await DisplayPromptAsync("Novi trošak", "Iznos:", "Dalje", "Otkaži",
+            "0,00", 24, Keyboard.Numeric);
+        if (string.IsNullOrWhiteSpace(amountText)) return;
+        if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount) &&
+            !decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out amount))
+        {
+            await DisplayAlert("Trošak", "Unesite ispravan iznos.", "U redu");
+            return;
+        }
+        if (amount <= 0)
+        {
+            await DisplayAlert("Trošak", "Iznos mora biti veći od nule.", "U redu");
+            return;
+        }
+
+        var paymentLabel = await DisplayActionSheet("Način plaćanja", "Otkaži", null,
+            "Gotovina", "Kartica za gorivo", "Kartica firme", "Drugo");
+        var payment = paymentLabel switch
+        {
+            "Gotovina" => "Cash",
+            "Kartica za gorivo" => "FuelCard",
+            "Kartica firme" => "CompanyCard",
+            "Drugo" => "Other",
+            _ => null
+        };
+        if (payment is null) return;
+
+        var location = await DisplayPromptAsync("Lokacija", "Gde je nastao trošak?", "Dalje", "Preskoči", "Mesto ili objekat", 120);
+        var currency = await DisplayPromptAsync("Valuta", "ISO valuta (npr. EUR, RSD):", "Dalje", "Otkaži", "EUR", 3, Keyboard.Text, "EUR");
+        if (string.IsNullOrWhiteSpace(currency)) return;
+        currency = currency.Trim().ToUpperInvariant();
+        if (currency.Length != 3 || !currency.All(char.IsLetter))
+        {
+            await DisplayAlert("Trošak", "Valuta mora biti ISO oznaka od tri slova.", "U redu");
+            return;
+        }
+
+        byte[]? receiptBytes = null;
+        string? receiptName = null;
+        string? receiptType = null;
+        var attach = await DisplayActionSheet("Račun ili fotografija", "Bez priloga", null, "Dodaj fajl");
+        if (attach == "Dodaj fajl")
+        {
+            var file = await FilePicker.Default.PickAsync();
+            if (file is not null)
+            {
+                var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+                if (extension is not (".jpg" or ".jpeg" or ".png" or ".pdf"))
+                {
+                    await DisplayAlert("Prilog", "Dozvoljeni su JPG, PNG i PDF fajlovi.", "U redu");
+                    return;
+                }
+                await using var stream = await file.OpenReadAsync();
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                if (memory.Length > 10 * 1024 * 1024)
+                {
+                    await DisplayAlert("Prilog", "Fajl ne sme biti veći od 10 MB.", "U redu");
+                    return;
+                }
+                receiptBytes = memory.ToArray();
+                receiptName = file.FileName;
+                receiptType = extension == ".pdf" ? "application/pdf" :
+                    extension == ".png" ? "image/png" : "image/jpeg";
+            }
+        }
+
+        var draft = new DriverExpenseDraft(
+            category, portal.Trip?.Id, amount, DateTimeOffset.Now, location,
+            null, payment, null, null, null, null, portal.Trip?.VehicleId,
+            null, receiptBytes, receiptName, receiptType, currency, Guid.NewGuid());
+        try
+        {
+            var sent = await _expenses.SubmitAsync(draft);
+            await DisplayAlert("Trošak", sent
+                ? "Trošak je poslat i evidentiran."
+                : "Nema veze sa serverom. Trošak je sačuvan na telefonu i biće poslat kada se veza vrati.",
+                "U redu");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Trošak", ex.Message, "Zatvori");
+        }
     }
 
     private async Task ShowHistoryAsync()
