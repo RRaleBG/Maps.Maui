@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Maps.Maui.Services;
@@ -8,11 +7,11 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     { PropertyNameCaseInsensitive = true };
+    private readonly MobileAuthClient _auth = new(endpoints);
 
     public async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken = default)
     {
-        var session = await sessions.GetAsync();
-        if (session is null) throw new InvalidOperationException("Niste prijavljeni.");
+        var session = await GetValidSessionAsync(cancellationToken);
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         using var response = await client.GetAsync(endpoints.CreateUri(path), cancellationToken);
@@ -20,6 +19,33 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
         return JsonSerializer.Deserialize<T>(body, Options);
+    }
+
+    private async Task<Maps.Maui.Models.MobileLoginResponse> GetValidSessionAsync(CancellationToken token)
+    {
+        var session = await sessions.GetAsync() ?? throw new InvalidOperationException("Niste prijavljeni.");
+        if (session.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1)) return session;
+        if (string.IsNullOrWhiteSpace(session.RefreshToken))
+            throw new InvalidOperationException("Sesija je istekla. Prijavite se ponovo.");
+        try
+        {
+            var renewed = await _auth.RefreshAsync(session.RefreshToken, token);
+            await sessions.SaveAsync(renewed);
+            return renewed;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.BadRequest)
+        {
+            await sessions.ClearAsync();
+            throw new InvalidOperationException("Sesija je istekla. Prijavite se ponovo.", ex);
+        }
+        catch (HttpRequestException)
+        {
+            return session; // Keep the cached session during a temporary network outage.
+        }
+        catch (TaskCanceledException) when (!token.IsCancellationRequested)
+        {
+            return session;
+        }
     }
 
     public Task<JsonElement?> GetDashboardAsync(CancellationToken token = default)

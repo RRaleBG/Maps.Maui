@@ -12,6 +12,9 @@ public sealed record MobileLoginResponse(
     [property: JsonPropertyName("refreshToken")] string? RefreshToken,
     [property: JsonPropertyName("user")] MobileUser User);
 
+public sealed record MobileRefreshTokenRequest(
+    [property: JsonPropertyName("refreshToken")] string RefreshToken);
+
 public sealed record MobileUser(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("companyId")] Guid? CompanyId,

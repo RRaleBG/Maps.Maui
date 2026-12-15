@@ -3,10 +3,11 @@ using System.Text.Json;
 
 namespace Maps.Maui.Services;
 
-/// <summary>SignalR connection to the same NavigationHub used by ProMap Cargo mobile.</summary>
+/// <summary>SignalR connection to the NavigationHub used by the ProMap Cargo mobile client.</summary>
 public sealed class LiveConnectionService(MobileServerEndpointService endpoints, MobileSessionStore sessions)
 {
     private HubConnection? _connection;
+    private readonly MobileAuthClient _auth = new(endpoints);
     public event EventHandler<string>? NotificationReceived;
     public HubConnectionState State => _connection?.State ?? HubConnectionState.Disconnected;
 
@@ -16,7 +17,7 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
         await StopAsync();
         _connection = new HubConnectionBuilder()
             .WithUrl(endpoints.CreateUri("hubs/navigation-telemetry"), options =>
-                options.AccessTokenProvider = async () => (await sessions.GetAsync())?.AccessToken)
+                options.AccessTokenProvider = GetAccessTokenAsync)
             .WithAutomaticReconnect(new[]
                 { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })
             .Build();
@@ -24,6 +25,21 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
         _connection.On<JsonElement>("userMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
         _connection.On<JsonElement>("chatMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
         await _connection.StartAsync(cancellationToken);
+    }
+
+    private async Task<string?> GetAccessTokenAsync()
+    {
+        var session = await sessions.GetAsync();
+        if (session is null) return null;
+        if (session.ExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1)) return session.AccessToken;
+        if (string.IsNullOrWhiteSpace(session.RefreshToken)) return session.AccessToken;
+        try
+        {
+            var renewed = await _auth.RefreshAsync(session.RefreshToken);
+            await sessions.SaveAsync(renewed);
+            return renewed.AccessToken;
+        }
+        catch (Exception) { return session.AccessToken; }
     }
 
     private static string ReadMessage(JsonElement message)
