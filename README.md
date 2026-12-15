@@ -20,7 +20,7 @@ dotnet restore Maps.Maui.slnx
 dotnet build Maps.Maui/Maps.Maui.csproj -f net10.0-android -c Debug
 ```
 
-The Android CI workflow is `.github/workflows/android-build.yml`. It restores and builds the Android target on pushes to `main`.
+GitHub Actions workflows are intentionally not used in this repository. Run the build locally with the commands above.
 
 ## Server configuration
 
@@ -69,4 +69,4 @@ The offline graph reports detected height, width, length and gross-weight violat
 
 ## Validation status
 
-A GitHub Actions Android build workflow is included. A successful build and on-device verification must be confirmed from the latest workflow run and a physical Android device before treating the app as release-ready.
+GitHub Actions are intentionally disabled for this repository. The Android target must be built locally, then verified on a physical Android device. No successful build or device verification is claimed by this repository documentation.

@@ -77,7 +77,12 @@ public sealed class GpsTelemetryService
         }
         else
         {
+            // Do not keep attributing new GPS fixes to a completed or unassigned trip.
+            // The native GPS listener may still be needed by foreground navigation.
+            _vehicleId = null;
+            _tripId = null;
             StatusText = "Nema aktivne ture · GPS telemetrija je pauzirana.";
+            _ = FlushAsync(); // Upload positions already queued for the previous active trip.
         }
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
