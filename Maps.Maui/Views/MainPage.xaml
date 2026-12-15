@@ -90,6 +90,11 @@
                             <Label x:Name="GuidanceLabel" Text="Unesite odredište za početak navigacije"
                                    TextColor="#5EEAD4" FontSize="14" FontAttributes="Bold"
                                    LineBreakMode="WordWrap" />
+                            <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                                <Label Text="Glasovna navigacija" TextColor="#A7C8BE" FontSize="12"
+                                       VerticalTextAlignment="Center" />
+                                <Switch x:Name="VoiceGuidanceSwitch" IsToggled="True" OnColor="#10B981" />
+                            </HorizontalStackLayout>
                             <Label x:Name="GuidanceRoadLabel" Text="" TextColor="#D1FAE5" FontSize="12" />
                             <Label x:Name="GuidanceLaneLabel" Text="" TextColor="#A7C8BE" FontSize="11"
                                    LineBreakMode="WordWrap" />
