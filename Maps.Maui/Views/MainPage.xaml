@@ -118,8 +118,6 @@
                            FontSize="12" LineBreakMode="WordWrap" />
                     <Button x:Name="EesButton" Text="EES · Šengen 90/180" Clicked="OnEesClicked"
                             BackgroundColor="#16483B" TextColor="#D1FAE5" />
-                    <Button Text="Poljska · SENT / RMPD" Clicked="OnComplianceClicked"
-                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Label x:Name="TruckBanLabel" Text="Zabrane: učitavanje…" TextColor="#A7C8BE"
                                FontSize="12" VerticalTextAlignment="Center" LineBreakMode="WordWrap" />

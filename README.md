@@ -24,7 +24,7 @@ The Android CI workflow is `.github/workflows/android-build.yml`. It restores an
 
 ## Server configuration
 
-The API base URL is entered on the sign-in screen and saved locally on the device. Use the HTTPS URL reachable from the phone (not `localhost`, unless the API is running on the same device).
+The default API base URL is `https://promapcargo.rajcicrados.rs/`. It is prefilled on the sign-in screen and can be changed for another ProMap Cargo environment. The URL is saved locally on the device. Use HTTPS; do not use `localhost` on a physical phone.
 
 The mobile client currently calls these server routes:
 
@@ -49,7 +49,7 @@ The signed-in account must have the corresponding server role and policy. A succ
 - **Offline route calculation:** separate graph and place-index packages. A route is attempted only when one installed graph package covers both endpoints.
 - **Driver operations:** portal, profile and document expiry, trip history, dispatch alerts, stop actions, proof-of-delivery photo capture, expenses and authenticated receipt viewing.
 - **Dispatch operations:** create and assign transport orders, fleet/driver management, expense approval, user/role administration and driver conversations.
-- **Compliance:** EES / Schengen 90-180 day reports for drivers and fleet, plus local-time truck driving-ban summaries.
+- **Compliance:** EES / Schengen 90-180 day reports for drivers and fleet, plus local-time truck driving-ban summaries. No RMPD or SENT module is included.
 - **Resilience:** per-account queued expenses, stop actions and GPS telemetry; atomic queue persistence and local offline package manifests.
 - **Live updates:** SignalR connection with automatic reconnect and private-message updates.
 - **UI:** native MAUI XAML and C# pages; no WebView.

@@ -6,9 +6,7 @@ public sealed class MobileServerEndpointService
 {
     private const string Key = "promap_mobile_api_base_url_v1";
 
-    public string DefaultBaseUrl => DeviceInfo.Platform == DevicePlatform.Android
-        ? DeviceInfo.DeviceType == DeviceType.Virtual ? "http://10.0.2.2:8090/" : "http://localhost:8090/"
-        : "http://localhost:8090/";
+    public string DefaultBaseUrl => "https://promapcargo.rajcicrados.rs/";
 
     public string BaseUrl
     {
