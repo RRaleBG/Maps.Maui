@@ -28,7 +28,16 @@ public sealed class NativeGpsService
                 IsRunning = await Geolocation.Default.StartListeningForegroundAsync(
                     new GeolocationListeningRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(1)));
 #if ANDROID
-                if (IsRunning) StartAndroidForegroundService();
+                if (IsRunning)
+                {
+                    if (OperatingSystem.IsAndroidVersionAtLeast(33))
+                    {
+                        var notificationPermission = await Permissions.CheckStatusAsync<Permissions.PostNotifications>();
+                        if (notificationPermission != PermissionStatus.Granted)
+                            await Permissions.RequestAsync<Permissions.PostNotifications>();
+                    }
+                    StartAndroidForegroundService();
+                }
 #endif
             }
             return IsRunning;
