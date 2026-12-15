@@ -73,6 +73,30 @@ public sealed class OfflineRoutingService(MobileServerEndpointService endpoints)
         return installed;
     }
 
+    public async Task<bool> DeleteAsync(string packageId, CancellationToken token = default)
+    {
+        await _gate.WaitAsync(token);
+        try
+        {
+            var installed = await GetInstalledAsync(token);
+            var target = installed.FirstOrDefault(x => string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase));
+            if (target is null) return false;
+            foreach (var path in new[] { target.GraphPath, target.PlacesPath })
+                if (File.Exists(path)) File.Delete(path);
+            var remaining = installed.Where(x => !string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var temp = _manifestPath + ".part";
+            await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(new OfflineRoutingManifest(remaining), JsonOptions), token);
+            File.Move(temp, _manifestPath, true);
+            _router = null;
+            _loadedId = null;
+            _placeIndex = null;
+            _loadedPlacesId = null;
+            return true;
+        }
+        catch (IOException) { return false; }
+        finally { _gate.Release(); }
+    }
+
     public async Task<IReadOnlyList<GeocodeResult>> SearchPlacesAsync(
         string query, GeoCoordinate? near = null, CancellationToken token = default)
     {

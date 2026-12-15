@@ -84,6 +84,20 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         return installed;
     }
 
+    public async Task<bool> DeleteAsync(string packageId, CancellationToken token = default)
+    {
+        var installed = await GetInstalledAsync(token);
+        var target = installed.FirstOrDefault(x => string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase));
+        if (target is null) return false;
+        try { if (File.Exists(target.FilePath)) File.Delete(target.FilePath); }
+        catch (IOException) { return false; }
+        var remaining = installed.Where(x => !string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var temp = _manifest + ".part";
+        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(remaining, Options), token);
+        File.Move(temp, _manifest, true);
+        return true;
+    }
+
     public async Task<string?> BuildNativeStyleAsync(string packageId, CancellationToken token = default)
     {
         var package = (await GetInstalledAsync(token)).FirstOrDefault(x => string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase));
