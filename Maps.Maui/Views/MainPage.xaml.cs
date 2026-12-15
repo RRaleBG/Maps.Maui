@@ -234,6 +234,7 @@ public partial class MainPage : ContentPage
             var route = await _routing.CalculateAsync(current, destination!);
             RouteLine.Geopath.Clear();
             foreach (var point in route.Points) RouteLine.Geopath.Add(point);
+            FocusRoute(route.Points, route.DistanceMeters);
             CurrentPin.Location = current;
             DestinationPin.Location = destination!;
             _guidanceSteps = route.Maneuvers;
@@ -408,6 +409,27 @@ public partial class MainPage : ContentPage
             CurrentPin.Location = location;
             UpdateGuidance(location);
         });
+    }
+
+    private void FocusRoute(IReadOnlyList<Location> points, double distanceMeters)
+    {
+        if (points.Count == 0 || Map.Handler is not MapLibreMapHandler handler) return;
+        var minLat = points.Min(p => p.Latitude);
+        var maxLat = points.Max(p => p.Latitude);
+        var minLon = points.Min(p => p.Longitude);
+        var maxLon = points.Max(p => p.Longitude);
+        var centerLat = (minLat + maxLat) / 2;
+        var centerLon = (minLon + maxLon) / 2;
+        var zoom = distanceMeters switch
+        {
+            > 700_000 => 5.8,
+            > 350_000 => 6.7,
+            > 180_000 => 7.5,
+            > 80_000 => 8.5,
+            > 30_000 => 9.5,
+            _ => 11.0
+        };
+        handler.Controller.FlyTo(centerLat, centerLon, zoom, bearing: 0, pitch: 0, durationMs: 1000);
     }
 
     private void UpdateGuidance(Location location)
