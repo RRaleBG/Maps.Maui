@@ -20,6 +20,8 @@ public partial class MainPage : ContentPage
     private readonly OfflineMapService _offlineMaps;
     private readonly TruckRoutingService _routing;
     private MobileLoginResponse? _session;
+    private IReadOnlyList<RouteGuidanceStep> _guidanceSteps = [];
+    private int _nextGuidanceIndex;
     private bool _initialized;
 
     public MainPage()
@@ -189,6 +191,9 @@ public partial class MainPage : ContentPage
             foreach (var point in route.Points) RouteLine.Geopath.Add(point);
             CurrentPin.Location = current;
             DestinationPin.Location = destination;
+            _guidanceSteps = route.Maneuvers;
+            _nextGuidanceIndex = 0;
+            UpdateGuidance(current);
             StatusLabel.Text = $"{route.Engine} · {route.DistanceMeters / 1000:0.0} km · {route.DurationSeconds / 3600:0.0} h";
             if (!string.IsNullOrWhiteSpace(route.Warning))
                 await DisplayAlert("Ruta", route.Warning, "U redu");
@@ -296,7 +301,40 @@ public partial class MainPage : ContentPage
             Coordinates.Text = $"{location.Latitude:F6}, {location.Longitude:F6} · ±{location.Accuracy ?? 0:F0} m";
             GpsStatus.Text = "GPS signal primljen";
             CurrentPin.Location = location;
+            UpdateGuidance(location);
         });
+    }
+
+    private void UpdateGuidance(Location location)
+    {
+        while (_nextGuidanceIndex < _guidanceSteps.Count)
+        {
+            var step = _guidanceSteps[_nextGuidanceIndex];
+            var distance = DistanceMeters(location.Latitude, location.Longitude, step.Latitude, step.Longitude);
+            if (distance > 35) break;
+            _nextGuidanceIndex++;
+        }
+
+        if (_nextGuidanceIndex >= _guidanceSteps.Count)
+        {
+            if (_guidanceSteps.Count > 0) GuidanceLabel.Text = "Stigli ste na odredište";
+            return;
+        }
+
+        var next = _guidanceSteps[_nextGuidanceIndex];
+        var meters = DistanceMeters(location.Latitude, location.Longitude, next.Latitude, next.Longitude);
+        GuidanceLabel.Text = $"{next.Instruction} · {(meters >= 1000 ? $"{meters / 1000:0.0} km" : $"{meters:0} m")}";
+    }
+
+    private static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double radius = 6371000;
+        var dLat = (lat2 - lat1) * Math.PI / 180;
+        var dLon = (lon2 - lon1) * Math.PI / 180;
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return radius * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 
     private void ShowLoginError(string message)

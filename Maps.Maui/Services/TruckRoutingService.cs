@@ -6,8 +6,11 @@ using Microsoft.Maui.Devices.Sensors;
 
 namespace Maps.Maui.Services;
 
+public sealed record RouteGuidanceStep(string Instruction, double Latitude, double Longitude, double DistanceFromStartMeters);
+
 public sealed record TruckRouteResult(
-    IReadOnlyList<Location> Points, double DistanceMeters, double DurationSeconds, string Engine, string? Warning);
+    IReadOnlyList<Location> Points, double DistanceMeters, double DurationSeconds, string Engine,
+    string? Warning, IReadOnlyList<RouteGuidanceStep> Maneuvers);
 
 /// <summary>Online truck-aware API first; installed PMGB package is the offline fallback.</summary>
 public sealed class TruckRoutingService(
@@ -60,10 +63,23 @@ public sealed class TruckRoutingService(
                     points.Add(new Location(point[1].GetDouble(), point[0].GetDouble()));
             }
             if (points.Count < 2) throw new InvalidDataException("Server je vratio neispravnu geometriju rute.");
+            var maneuvers = new List<RouteGuidanceStep>();
+            if (root.TryGetProperty("maneuvers", out var steps) && steps.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var step in steps.EnumerateArray())
+                {
+                    var instruction = step.TryGetProperty("instruction", out var text) ? text.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(instruction)) continue;
+                    maneuvers.Add(new RouteGuidanceStep(instruction,
+                        step.TryGetProperty("latitude", out var lat) ? lat.GetDouble() : 0,
+                        step.TryGetProperty("longitude", out var lon) ? lon.GetDouble() : 0,
+                        step.TryGetProperty("distanceFromRouteStartMeters", out var along) ? along.GetDouble() : 0));
+                }
+            }
             return new TruckRouteResult(points,
                 route.TryGetProperty("distance", out var distance) ? distance.GetDouble() : 0,
                 route.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
-                "PostGIS / OSRM server", null);
+                "PostGIS / OSRM server", null, maneuvers);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
@@ -76,7 +92,8 @@ public sealed class TruckRoutingService(
             return new TruckRouteResult(
                 offlineRoute.Points.Select(p => new Location(p.Lat, p.Lon)).ToArray(),
                 offlineRoute.DistanceMeters, offlineRoute.DurationSeconds, "Native offline CH router",
-                "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.");
+                "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.",
+                offlineRoute.Maneuvers.Select(m => new RouteGuidanceStep(m.Instruction, m.Latitude, m.Longitude, m.DistanceFromStartMeters)).ToArray());
         }
     }
 }

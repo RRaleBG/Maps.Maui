@@ -88,6 +88,9 @@
                                    CharacterSpacing="2" FontAttributes="Bold" />
                             <Label x:Name="GpsStatus" Text="GPS nije aktivan" TextColor="#F0FDF4"
                                    FontSize="16" FontAttributes="Bold" />
+                            <Label x:Name="GuidanceLabel" Text="Unesite odredište za početak navigacije"
+                                   TextColor="#5EEAD4" FontSize="14" FontAttributes="Bold"
+                                   LineBreakMode="WordWrap" />
                             <Label x:Name="Coordinates" Text="Čekam GPS signal…" TextColor="#A7C8BE"
                                    FontSize="12" />
                         </VerticalStackLayout>
