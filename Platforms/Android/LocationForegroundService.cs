@@ -1,11 +1,11 @@
 using Android.App;
-using Android.Content;
+using global::Android.Content;
 using Android.OS;
 
 namespace Maps.Maui.Platforms.Android;
 
 [Service(Name = "rs.promapcargo.mobile.native.LocationForegroundService",
-    Exported = false, ForegroundServiceType = Android.Content.PM.ForegroundService.TypeLocation)]
+    Exported = false, ForegroundServiceType = global::Android.Content.PM.ForegroundService.TypeLocation)]
 public sealed class LocationForegroundService : Service
 {
     private const string ChannelId = "promap-location-tracking";
