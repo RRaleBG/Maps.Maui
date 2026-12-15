@@ -98,6 +98,19 @@ public sealed class OfflineMapService(MobileServerEndpointService endpoints)
         return true;
     }
 
+    public async Task<string> BuildOnlineStyleAsync(MapPackageCatalogItem package, CancellationToken token = default)
+    {
+        await using var stream = await FileSystem.OpenAppPackageFileAsync("promap-dark3.json");
+        using var reader = new StreamReader(stream);
+        var style = await reader.ReadToEndAsync(token);
+        var tilesUri = endpoints.CreateUri(package.DownloadUrl);
+        style = style.Replace("__PROMAP_PM_TILES_URL__", tilesUri.AbsoluteUri, StringComparison.Ordinal);
+        var glyphTemplate = endpoints.BaseUrl.TrimEnd('/') + "/fonts/{fontstack}/{range}.pbf";
+        style = style.Replace("\"glyphs\": \"/fonts/{fontstack}/{range}.pbf\"",
+            "\"glyphs\": \"" + glyphTemplate + "\"", StringComparison.Ordinal);
+        return style;
+    }
+
     public async Task<string?> BuildNativeStyleAsync(string packageId, CancellationToken token = default)
     {
         var package = (await GetInstalledAsync(token)).FirstOrDefault(x => string.Equals(x.Id, packageId, StringComparison.OrdinalIgnoreCase));
