@@ -96,6 +96,8 @@ public sealed class DriverActionQueueService
     private void Save(List<PendingDriverStopAction> actions)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllText(_path, JsonSerializer.Serialize(actions, Options));
+        var temp = _path + ".part";
+        File.WriteAllText(temp, JsonSerializer.Serialize(actions, Options));
+        File.Move(temp, _path, true);
     }
 }

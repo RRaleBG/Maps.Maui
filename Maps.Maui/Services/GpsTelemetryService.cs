@@ -148,7 +148,12 @@ public sealed class GpsTelemetryService
 
     private void SaveQueue()
     {
-        try { File.WriteAllText(_queuePath, JsonSerializer.Serialize(_queue)); }
-        catch (Exception) { }
+        var temp = _queuePath + ".part";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(_queue));
+            File.Move(temp, _queuePath, true);
+        }
+        catch (Exception) { try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } }
     }
 }

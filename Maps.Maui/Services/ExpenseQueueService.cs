@@ -95,7 +95,9 @@ public sealed class ExpenseQueueService
         Directory.CreateDirectory(_folder);
         var id = draft.ClientId ?? Guid.NewGuid();
         var stable = draft with { ClientId = id };
-        await File.WriteAllTextAsync(Path.Combine(_folder, $"{id:N}.json"),
-            JsonSerializer.Serialize(stable, Options), token);
+        var path = Path.Combine(_folder, $"{id:N}.json");
+        var temp = path + ".part";
+        await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(stable, Options), token);
+        File.Move(temp, path, true);
     }
 }
