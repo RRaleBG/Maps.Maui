@@ -126,6 +126,19 @@
                         <Entry x:Name="DestinationEntry" Grid.ColumnSpan="2" Placeholder="Odredište (grad, adresa ili POI)"
                                TextColor="#F0FDF4" PlaceholderColor="#789B90" BackgroundColor="#16483B" />
                     </Grid>
+                    <HorizontalStackLayout Spacing="8">
+                        <Switch x:Name="HazmatSwitch" IsToggled="False" OnColor="#10B981" Toggled="OnHazmatToggled" />
+                        <Label Text="ADR / opasna roba" TextColor="#D1FAE5" FontSize="12" VerticalTextAlignment="Center" />
+                        <Picker x:Name="AdrClassPicker" Title="ADR klasa" IsEnabled="False" WidthRequest="125"
+                                TextColor="#F0FDF4" TitleColor="#A7C8BE">
+                            <Picker.Items>
+                                <x:String>1</x:String><x:String>2</x:String><x:String>3</x:String>
+                                <x:String>4.1</x:String><x:String>4.2</x:String><x:String>4.3</x:String>
+                                <x:String>5.1</x:String><x:String>5.2</x:String><x:String>6.1</x:String>
+                                <x:String>6.2</x:String><x:String>7</x:String><x:String>8</x:String><x:String>9</x:String>
+                            </Picker.Items>
+                        </Picker>
+                    </HorizontalStackLayout>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Button Text="Izračunaj kamionsku rutu" Clicked="OnCalculateRouteClicked"
                                 BackgroundColor="#10B981" TextColor="#03251C" FontAttributes="Bold" />
