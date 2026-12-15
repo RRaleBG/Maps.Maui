@@ -1,3 +1,4 @@
+using Microsoft.Maui.ApplicationModel;
 using System.Text.Json;
 using Maps.Maui.Services;
 
