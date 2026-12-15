@@ -41,7 +41,6 @@ public sealed class DriverActionQueueService
             return true;
         }
         catch (HttpRequestException ex) when (ex.StatusCode is null ||
-            ex.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden ||
             (ex.StatusCode is { } status && (int)status >= 500))
         {
             await EnqueueAsync(action, token);
