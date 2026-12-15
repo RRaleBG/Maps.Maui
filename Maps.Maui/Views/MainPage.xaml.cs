@@ -1,3 +1,4 @@
+using Microsoft.Maui.Media;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
 using Microsoft.Maui.Devices.Sensors;
@@ -24,6 +25,8 @@ public partial class MainPage : ContentPage
     private MobileLoginResponse? _session;
     private IReadOnlyList<RouteGuidanceStep> _guidanceSteps = [];
     private int _nextGuidanceIndex;
+    private int _lastAnnouncedManeuver = -1;
+    private bool _arrivalAnnounced;
     private bool _initialized;
 
     public MainPage()
@@ -235,6 +238,8 @@ public partial class MainPage : ContentPage
             DestinationPin.Location = destination!;
             _guidanceSteps = route.Maneuvers;
             _nextGuidanceIndex = 0;
+            _lastAnnouncedManeuver = -1;
+            _arrivalAnnounced = false;
             UpdateGuidance(current);
             if (_guidanceSteps.Count == 0)
             {
