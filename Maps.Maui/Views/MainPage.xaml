@@ -116,7 +116,7 @@
                     </Grid>
                     <Label x:Name="DashboardSummaryLabel" Text="Operativni pregled se učitava…" TextColor="#A7C8BE"
                            FontSize="12" LineBreakMode="WordWrap" />
-                    <Button Text="EES · Šengen 90/180" Clicked="OnEesClicked"
+                    <Button x:Name="EesButton" Text="EES · Šengen 90/180" Clicked="OnEesClicked"
                             BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Label x:Name="TruckBanLabel" Text="Zabrane: učitavanje…" TextColor="#A7C8BE"
@@ -153,7 +153,7 @@
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
                         <Button Text="Moje ture" Clicked="OnTripsClicked" BackgroundColor="#16483B"
                                 TextColor="#D1FAE5" />
-                        <Button Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
+                        <Button x:Name="OrdersButton" Grid.Column="1" Text="Nalozi" Clicked="OnOrdersClicked"
                                 BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     </Grid>
                     <Button x:Name="NewTripButton" Text="Nova tura · Dispečing" Clicked="OnNewTripClicked"
