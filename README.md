@@ -1,0 +1,70 @@
+# ProMap Cargo Mobile
+
+Standalone native .NET MAUI client for ProMap Cargo. The application uses MapLibre Native directly; it does **not** embed the web application and contains no WebView.
+
+## Requirements
+
+- .NET 10 SDK
+- .NET MAUI workload
+- Android SDK (API 23+; target SDK 36)
+- JDK 21
+- Access to a ProMap Cargo server for authenticated features
+
+## Build
+
+On Windows with .NET 10 and the MAUI workload installed:
+
+```powershell
+dotnet workload install maui-android
+dotnet restore Maps.Maui.slnx
+dotnet build Maps.Maui/Maps.Maui.csproj -f net10.0-android -c Debug
+```
+
+The Android CI workflow is `.github/workflows/android-build.yml`. It restores and builds the Android target on pushes to `main`.
+
+## Server configuration
+
+The API base URL is entered on the sign-in screen and saved locally on the device. Use the HTTPS URL reachable from the phone (not `localhost`, unless the API is running on the same device).
+
+The mobile client currently calls these server routes:
+
+- Authentication: the mobile login and refresh endpoints
+- Driver portal, profile, history, trips and dispatch actions: `api/driver/*`
+- Business dashboard, trips and orders: `api/business/*`
+- Chat: `api/chat/me`
+- GPS telemetry: `api/navigation/gps`
+- Truck routing and geocoding: `api/routing/route`, `api/geocode`
+- Truck driving bans: `api/truck-bans`
+- Offline routing bundle catalog/downloads: `api/offline-routing-bundles`
+- Offline map catalog/downloads: the map package endpoints used by `OfflineMapService`
+
+The signed-in account must have the corresponding server role and policy. A successful login alone does not grant access to every business or driver endpoint.
+
+## Architecture
+
+- **Map:** MapLibre Native MAUI 4.5.1, native map view, local style and native overlays.
+- **Location:** MAUI native geolocation listener; Android foreground service for persistent trip tracking.
+- **Navigation:** online truck-aware server routing first, installed native offline Contraction Hierarchies graph as fallback; native maneuver and speed-limit guidance, optional text-to-speech.
+- **Offline map display:** separately managed PMTiles downloads and local style. Offline map tiles do not calculate routes.
+- **Offline route calculation:** separate graph and place-index packages. A route is attempted only when one installed graph package covers both endpoints.
+- **Driver operations:** portal, trip/stop actions, dispatched routes, expenses and receipt attachment.
+- **Resilience:** queued expense and stop actions, GPS telemetry queue, local offline package manifests.
+- **Live updates:** SignalR connection with automatic reconnect.
+- **UI:** native MAUI XAML and C# pages; no WebView.
+
+## Offline routing safety
+
+The offline graph reports detected height, width, length and gross-weight violations after route calculation. The app surfaces these warnings, but the offline graph does not have live closures and does not guarantee that every current truck restriction is avoided. Treat offline routing as an aid, verify warnings and road signs, and prefer online server routing when available.
+
+## Project layout
+
+- `Maps.Maui/Views` — native pages
+- `Maps.Maui/Services` — API, authentication, GPS, telemetry, SignalR, routing and offline services
+- `Maps.Maui/Models` — API and local persistence models
+- `Maps.Maui/OfflineRouting` — shared native offline graph/router implementation
+- `Maps.Maui/Platforms/Android` — Android manifest, activity and location foreground service
+- `Maps.Maui/Resources/Raw` — packaged MapLibre styles
+
+## Validation status
+
+A GitHub Actions Android build workflow is included. A successful build and on-device verification must be confirmed from the latest workflow run and a physical Android device before treating the app as release-ready.
