@@ -486,7 +486,10 @@ public partial class MainPage : ContentPage
 
     private async void OnMessagesClicked(object sender, EventArgs e)
     {
-        await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api, _live)));
+        var dispatchMode = _session?.User.Roles?.Any(role =>
+            role.Equals("Administrator", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Dispatcher", StringComparison.OrdinalIgnoreCase)) == true;
+        await Navigation.PushModalAsync(new NavigationPage(new DispatchChatPage(_api, _live, dispatchMode)));
     }
 
     private async void OnNavigationClicked(object sender, EventArgs e)
