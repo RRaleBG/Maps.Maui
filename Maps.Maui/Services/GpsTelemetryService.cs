@@ -74,10 +74,14 @@ public sealed class GpsTelemetryService
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Stop()
+    public void Stop(bool clearQueue = false)
     {
         _vehicleId = null;
         _tripId = null;
+        if (clearQueue)
+        {
+            lock (_sync) { _queue.Clear(); SaveQueue(); }
+        }
         StatusText = "GPS telemetrija je zaustavljena.";
         StatusChanged?.Invoke(this, EventArgs.Empty);
     }
