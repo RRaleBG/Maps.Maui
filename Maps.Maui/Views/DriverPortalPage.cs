@@ -342,13 +342,7 @@ public sealed class DriverPortalPage : ContentPage
 
     private async Task ShowHistoryAsync()
     {
-        try
-        {
-            var history = await _api.GetDriverHistoryAsync();
-            var rows = history is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(history.Value);
-            await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Istorija vožnji", rows)));
-        }
-        catch (Exception ex) { await DisplayAlert("Istorija", ex.Message, "Zatvori"); }
+        await Navigation.PushModalAsync(new NavigationPage(new DriverHistoryPage(_api)));
     }
 
     private async Task ReportIncidentAsync()
