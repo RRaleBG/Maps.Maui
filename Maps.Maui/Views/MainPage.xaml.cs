@@ -36,6 +36,7 @@ public partial class MainPage : ContentPage
     private Location? _routeDestination;
     private int _offRouteCount;
     private bool _rerouting;
+    private DateTimeOffset _lastFollowCameraAt = DateTimeOffset.MinValue;
     private bool _initialized;
 
     public MainPage()
@@ -469,6 +470,12 @@ public partial class MainPage : ContentPage
             if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
                 TelemetryStatusLabel.Text = _telemetry.StatusText;
             CurrentPin.Location = location;
+            if (FollowGpsSwitch.IsToggled && DateTimeOffset.UtcNow - _lastFollowCameraAt >= TimeSpan.FromSeconds(2))
+            {
+                _lastFollowCameraAt = DateTimeOffset.UtcNow;
+                if (Map.Handler is MapLibreMapHandler handler)
+                    handler.Controller.FlyTo(location.Latitude, location.Longitude, 15, bearing: 0, pitch: 0, durationMs: 800);
+            }
             UpdateGuidance(location);
             UpdateSpeedLimit(location);
             _ = CheckOffRouteAsync(location);

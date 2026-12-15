@@ -105,9 +105,14 @@
                             <Label x:Name="TelemetryStatusLabel" Text="GPS telemetrija nije aktivna."
                                    TextColor="#789B90" FontSize="10" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="GPS" Clicked="OnGpsClicked"
-                                BackgroundColor="#10B981" TextColor="#03251C"
-                                VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End" VerticalOptions="Center">
+                            <Button Text="GPS" Clicked="OnGpsClicked"
+                                    BackgroundColor="#10B981" TextColor="#03251C" />
+                            <HorizontalStackLayout Spacing="4">
+                                <Label Text="Prati" TextColor="#A7C8BE" FontSize="10" VerticalTextAlignment="Center" />
+                                <Switch x:Name="FollowGpsSwitch" IsToggled="True" OnColor="#10B981" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
                     </Grid>
                     <Label x:Name="DashboardSummaryLabel" Text="Operativni pregled se učitava…" TextColor="#A7C8BE"
                            FontSize="12" LineBreakMode="WordWrap" />
