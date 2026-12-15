@@ -92,6 +92,28 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
         => PostElementAsync($"api/driver/stops/{stopId:D}/{(arrive ? "arrive" : "complete")}",
             new { at = at ?? DateTimeOffset.UtcNow }, token);
 
+    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, string? recipientName,
+        DateTimeOffset at, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var content = new MultipartFormDataContent();
+        for (var i = 0; i < photos.Count; i++)
+        {
+            var photo = new ByteArrayContent(photos[i]);
+            photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+            content.Add(photo, "Photos", $"dokaz-{i + 1}.jpg");
+        }
+        if (!string.IsNullOrWhiteSpace(recipientName))
+            content.Add(new StringContent(recipientName.Trim()), "RecipientName");
+        content.Add(new StringContent(at.ToString("O")), "At");
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PostAsync(endpoints.CreateUri($"api/driver/stops/{stopId:D}/proof"), content, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+    }
+
     public Task<JsonElement?> ToggleTripPauseAsync(CancellationToken token = default)
         => PostElementAsync("api/driver/pause", new { }, token);
 

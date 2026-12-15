@@ -2,6 +2,7 @@ using Maps.Maui.Models;
 using Maps.Maui.Services;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Storage;
+using Microsoft.Maui.Media;
 using System.Globalization;
 using System.Text.Json;
 
@@ -214,6 +215,9 @@ public sealed class DriverPortalPage : ContentPage
                 if (!sent) await DisplayAlert("Stanica", "Dolazak je sačuvan na telefonu i biće sinhronizovan kada se veza vrati.", "U redu");
                 await LoadAsync();
             }));
+        if (stop.Status.Equals("Arrived", StringComparison.OrdinalIgnoreCase) &&
+            stop.Type.Equals("Unloading", StringComparison.OrdinalIgnoreCase))
+            actions.Children.Add(MakeButton("Dokaz isporuke", async () => await CaptureDeliveryProofAsync(stop.Id)));
         if (stop.Status.Equals("Arrived", StringComparison.OrdinalIgnoreCase))
             actions.Children.Add(MakeButton("Završi stanicu", async () =>
             {
@@ -230,6 +234,32 @@ public sealed class DriverPortalPage : ContentPage
             Padding = 12,
             Content = details
         };
+    }
+
+    private async Task CaptureDeliveryProofAsync(Guid stopId)
+    {
+        try
+        {
+            var photo = await MediaPicker.Default.CapturePhotoAsync();
+            if (photo is null) return;
+            await using var stream = await photo.OpenReadAsync();
+            using var memory = new MemoryStream();
+            var buffer = new byte[64 * 1024];
+            int read;
+            while ((read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+            {
+                if (memory.Length + read > 10 * 1024 * 1024)
+                    throw new InvalidDataException("Fotografija ne sme biti veća od 10 MB.");
+                await memory.WriteAsync(buffer.AsMemory(0, read));
+            }
+            var recipient = await DisplayPromptAsync("Dokaz isporuke", "Ime i prezime primaoca (opciono):",
+                "Pošalji", "Otkaži", "Primalac", 120);
+            if (recipient is null) return;
+            await _api.SendDeliveryProofAsync(stopId, [memory.ToArray()], recipient, DateTimeOffset.UtcNow);
+            await DisplayAlert("Dokaz isporuke", "Fotografija je poslata dispečeru.", "U redu");
+            await LoadAsync();
+        }
+        catch (Exception ex) { await DisplayAlert("Dokaz isporuke", ex.Message, "Zatvori"); }
     }
 
     private async Task AddExpenseAsync(DriverPortal portal)
