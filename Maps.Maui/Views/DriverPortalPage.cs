@@ -20,6 +20,7 @@ public sealed class DriverPortalPage : ContentPage
         BackgroundColor = Color.FromArgb("#061B17");
         Content = new ScrollView { Content = _content };
         ToolbarItems.Add(new ToolbarItem("Osveži", null, async () => await LoadAsync()));
+        ToolbarItems.Add(new ToolbarItem("Zatvori", null, async () => await Navigation.PopModalAsync()));
     }
 
     protected override async void OnAppearing()
@@ -136,7 +137,7 @@ public sealed class DriverPortalPage : ContentPage
             actions.Children.Add(MakeButton("Navigiraj", async () =>
             {
                 _navigateTo?.Invoke(new Location(lat, lon));
-                await Task.CompletedTask;
+                await Navigation.PopModalAsync();
             }));
         if (stop.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase))
             actions.Children.Add(MakeButton("Stigao sam", async () =>

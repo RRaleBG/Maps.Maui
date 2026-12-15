@@ -379,9 +379,23 @@ public partial class MainPage : ContentPage
         => StatusLabel.Text = "Native MapLibre mapa · OSM/CARTO tiles · GPS";
 
     private async void OnProfileClicked(object sender, EventArgs e)
-        => await DisplayAlert("Profil",
+    {
+        if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+        {
+            try
+            {
+                var profile = await _api.GetDriverProfileAsync();
+                var rows = profile is null ? Array.Empty<NativeDataRow>() : NativeDataListPage.FromJson(profile.Value);
+                await Navigation.PushModalAsync(new NavigationPage(new NativeDataListPage("Profil vozača", rows)));
+            }
+            catch (Exception ex) { await DisplayAlert("Profil", ex.Message, "Zatvori"); }
+            return;
+        }
+
+        await DisplayAlert("Profil",
             $"{_session?.User.DisplayName}\n{_session?.User.Email}\n{string.Join(", ", _session?.User.Roles ?? [])}",
             "Zatvori");
+    }
 
     private void OnLocationChanged(object? sender, Location location)
     {
