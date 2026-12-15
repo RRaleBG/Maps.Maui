@@ -25,7 +25,7 @@
             <overlays:Polyline x:Name="RouteLine" StrokeColor="#10B981" StrokeWidth="6" />
         </maplibre:MapLibreMap>
 
-        <Grid x:Name="LoginPanel" Padding="22" BackgroundColor="#F0061B17" IsVisible="True">
+        <Grid x:Name="LoginPanel" Padding="22" BackgroundColor="#F0061B17" IsVisible="False">
             <ScrollView VerticalOptions="Center">
                 <VerticalStackLayout MaximumWidthRequest="460" HorizontalOptions="Center" Spacing="18">
                     <VerticalStackLayout Spacing="5">
@@ -63,7 +63,7 @@
             </ScrollView>
         </Grid>
 
-        <Grid x:Name="AppPanel" IsVisible="False" RowDefinitions="Auto,*,Auto"
+        <Grid x:Name="AppPanel" IsVisible="True" RowDefinitions="Auto,*,Auto"
               Padding="12,12,12,14" RowSpacing="10">
             <Border Grid.Row="0" BackgroundColor="#ED082720" Stroke="#31594D" Padding="14,10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
