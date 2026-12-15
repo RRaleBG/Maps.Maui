@@ -146,7 +146,7 @@ public sealed class ManagePage : ContentPage
             if (mode == "Vozači")
             {
                 var phone = ReadText(row.Data, "phone");
-                if (!string.IsNullOrWhiteSpace(phone) && PhoneDialer.Default.IsSupported) await PhoneDialer.Default.Open(phone);
+                if (!string.IsNullOrWhiteSpace(phone) && PhoneDialer.Default.IsSupported) PhoneDialer.Default.Open(phone);
             }
             else if (mode == "Flota") await ChangeAssignmentAsync(row);
             else if (mode == "Finansije") await DecideCostAsync(row);
