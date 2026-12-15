@@ -53,8 +53,33 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<DashboardSummary?> GetDashboardAsync(CancellationToken token = default)
         => GetAsync<DashboardSummary>("api/business/dashboard", token);
 
-    public Task<DriverPortalSummary?> GetDriverPortalAsync(CancellationToken token = default)
-        => GetAsync<DriverPortalSummary>("api/driver/portal", token);
+    public Task<DriverPortal?> GetDriverPortalAsync(CancellationToken token = default)
+        => GetAsync<DriverPortal>("api/driver/portal", token);
+
+    public Task<JsonElement?> GetDriverHistoryAsync(CancellationToken token = default)
+        => GetElementAsync("api/driver/history", token);
+
+    public Task<JsonElement?> GetDriverProfileAsync(CancellationToken token = default)
+        => GetElementAsync("api/driver/profile", token);
+
+    public Task<JsonElement?> UpdateStopAsync(Guid stopId, bool arrive, CancellationToken token = default)
+        => PostElementAsync($"api/driver/stops/{stopId:D}/{(arrive ? "arrive" : "complete")}",
+            new { at = DateTimeOffset.UtcNow }, token);
+
+    public Task<JsonElement?> ToggleTripPauseAsync(CancellationToken token = default)
+        => PostElementAsync("api/driver/pause", new { }, token);
+
+    public Task<JsonElement?> StartTripAsync(Guid tripId, CancellationToken token = default)
+        => PostElementAsync($"api/driver/trips/{tripId:D}/start", new { }, token);
+
+    public Task<JsonElement?> ReportIncidentAsync(string message, string severity, CancellationToken token = default)
+        => PostElementAsync("api/driver/incident", new { message, severity }, token);
+
+    public Task<JsonElement?> AcceptDispatchedRouteAsync(Guid dispatchId, CancellationToken token = default)
+        => PostElementAsync($"api/driver/routes/{dispatchId:D}/accept", new { }, token);
+
+    public Task<JsonElement?> RejectDispatchedRouteAsync(Guid dispatchId, string? reason, CancellationToken token = default)
+        => PostElementAsync($"api/driver/routes/{dispatchId:D}/reject", new { reason }, token);
 
     public async Task SendGpsPositionAsync(GpsPositionRequest position, CancellationToken token = default)
     {
