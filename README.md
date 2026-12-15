@@ -47,9 +47,11 @@ The signed-in account must have the corresponding server role and policy. A succ
 - **Navigation:** online truck-aware server routing first, installed native offline Contraction Hierarchies graph as fallback; native maneuver and speed-limit guidance, optional text-to-speech.
 - **Offline map display:** separately managed PMTiles downloads and local style. Offline map tiles do not calculate routes.
 - **Offline route calculation:** separate graph and place-index packages. A route is attempted only when one installed graph package covers both endpoints.
-- **Driver operations:** portal, trip/stop actions, dispatched routes, expenses and receipt attachment.
-- **Resilience:** queued expense and stop actions, GPS telemetry queue, local offline package manifests.
-- **Live updates:** SignalR connection with automatic reconnect.
+- **Driver operations:** portal, profile and document expiry, trip history, dispatch alerts, stop actions, proof-of-delivery photo capture, expenses and authenticated receipt viewing.
+- **Dispatch operations:** create and assign transport orders, fleet/driver management, expense approval, user/role administration and driver conversations.
+- **Compliance:** EES / Schengen 90-180 day reports for drivers and fleet, plus local-time truck driving-ban summaries.
+- **Resilience:** per-account queued expenses, stop actions and GPS telemetry; atomic queue persistence and local offline package manifests.
+- **Live updates:** SignalR connection with automatic reconnect and private-message updates.
 - **UI:** native MAUI XAML and C# pages; no WebView.
 
 ## Offline routing safety
