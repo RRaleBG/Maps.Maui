@@ -17,7 +17,7 @@ public sealed class LocationForegroundService : Service
         if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
         {
             var channel = new NotificationChannel(ChannelId, "ProMap Cargo GPS", NotificationImportance.Low)
-            { Description = "GPS praćenje aktivne transportne ture." };
+            { Description = "GPS lokacija vozila u aplikaciji." };
             (GetSystemService(NotificationService) as NotificationManager)?.CreateNotificationChannel(channel);
         }
     }
@@ -27,7 +27,7 @@ public sealed class LocationForegroundService : Service
         var builder = Build.VERSION.SdkInt >= BuildVersionCodes.O
             ? new Notification.Builder(this, ChannelId) : new Notification.Builder(this);
         var notification = builder.SetContentTitle("ProMap Cargo")
-            .SetContentText("GPS praćenje aktivne ture je uključeno.")
+            .SetContentText("GPS praćenje vozila je uključeno.")
             .SetSmallIcon(Resource.Drawable.ic_stat_tracking).SetOngoing(true).Build();
         StartForeground(NotificationId, notification);
         return StartCommandResult.Sticky;
