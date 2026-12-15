@@ -166,6 +166,8 @@
                             BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     <Button x:Name="DriverMessagesButton" Text="Obaveštenja" Clicked="OnDriverMessagesClicked"
                             BackgroundColor="#16483B" TextColor="#D1FAE5" />
+                    <Button Text="Privatne poruke" Clicked="OnPrivateMessagesClicked"
+                            BackgroundColor="#16483B" TextColor="#D1FAE5" />
                     <Button Text="Offline mapa" Clicked="OnOfflineMapClicked" BackgroundColor="#16483B"
                             TextColor="#D1FAE5" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
