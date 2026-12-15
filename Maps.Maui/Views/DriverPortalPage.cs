@@ -50,7 +50,10 @@ public sealed class DriverPortalPage : ContentPage
             AddSection("VOZAČ", portal.Driver?.FullName ?? "Vozački nalog");
             if (portal.Trip is { } trip)
             {
-                AddSection($"TURA {trip.TripNumber}", $"{trip.Route ?? "Ruta nije definisana"}\nStatus: {TripStatus(trip.Status)} · Napredak: {trip.RouteProgressPercent:0}%");
+                AddSection($"TURA {trip.TripNumber}", $"{trip.Route ?? "Ruta nije definisana"}\nStatus: {TripStatus(trip.Status)} · Napredak: {trip.RouteProgressPercent:0}%" +
+                    (string.IsNullOrWhiteSpace(trip.Vehicle) ? string.Empty : $"\nVozilo: {trip.Vehicle}") +
+                    (string.IsNullOrWhiteSpace(trip.Trailer) ? string.Empty : $" · Prikolica: {trip.Trailer}") +
+                    (trip.PlannedArrivalAt is { } arrival ? $"\nPlanirani dolazak: {arrival.ToLocalTime():dd.MM.yyyy HH:mm}" : string.Empty));
                 AddTripActions(trip);
             }
             else
@@ -83,14 +86,24 @@ public sealed class DriverPortalPage : ContentPage
 
             if (portal.EuStay is { } stay)
                 AddSection("EU 90/180 · EES", $"{stay.StatusText}\nIskorišćeno: {stay.DaysUsed} dana · Preostalo: {stay.DaysRemaining} dana" +
-                    (stay.CanStayUntil is { } until ? $"\nBoravak do: {until:dd.MM.yyyy}" : string.Empty));
+                    $"\nPeriod: {stay.WindowStart:dd.MM.yyyy} – {stay.WindowEnd:dd.MM.yyyy}" +
+                    (stay.CanStayUntil is { } until ? $"\nBoravak do: {until:dd.MM.yyyy}" : string.Empty) +
+                    (stay.Level is { Length: > 0 } level ? $"\nNivo: {level}" : string.Empty) +
+                    (stay.Score is { } score ? $" · EES rezultat: {score}" : string.Empty) +
+                    (stay.Countries is { Count: > 0 } countries ? $"\nEvidentirane države: {string.Join(", ", countries)}" : string.Empty));
 
             if (portal.Financial is { } money)
                 AddSection("FINANSIJE TURE", $"Budžet: {Amount(money.BudgetAmount, money.Currency)} · Potrošeno: {Amount(money.SpentAmount, money.Currency)}\n" +
                     $"Isplaćeno: {Amount(money.PaidOutAmount, money.Currency)} · Na čekanju: {Amount(money.PendingAmount, money.Currency)}");
 
+            if (!string.IsNullOrWhiteSpace(portal.DispatchPhone))
+                AddSection("DISPEČER", portal.DispatchPhone);
             if (!string.IsNullOrWhiteSpace(portal.Notes))
                 AddSection("NAPOMENE DISPEČERA", portal.Notes);
+
+            if (portal.DriverHistory is { Count: > 0 } driverHistory)
+                AddSection("ISTORIJA VOZAČA", string.Join("\n", driverHistory.Take(5).Select(h =>
+                    $"{h.TripNumber ?? h.OrderNumber ?? h.Id.ToString("N")[..8]} · {h.Route ?? "—"} · {TripStatus(h.Status)}")));
 
             if (portal.Trips is { Count: > 0 } trips)
             {
