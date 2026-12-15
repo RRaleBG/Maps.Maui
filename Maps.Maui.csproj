@@ -46,5 +46,20 @@
     <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
         <BundleResource Include="Platforms\MacCatalyst\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
     </ItemGroup>
-    <ItemGroup><ProjectReference Include="OfflineRouting/ProMapCargo.OfflineRouting.csproj" /></ItemGroup>
+    <!--
+      The repository contains a nested Maps.Maui source snapshot as well as the
+      active project-root sources. Do not compile both copies into the same
+      XAML partial classes.
+    -->
+    <ItemGroup>
+        <Compile Remove="Maps.Maui\\**\\*.cs" />
+        <MauiXaml Remove="Maps.Maui\\**\\*.xaml" />
+    </ItemGroup>
+
+    <!-- OfflineRouting is a separate project: compile it only through the
+         ProjectReference below, never again as part of the MAUI project. -->
+    <ItemGroup>
+        <Compile Remove="OfflineRouting\\**\\*.cs" />
+        <ProjectReference Include="OfflineRouting/ProMapCargo.OfflineRouting.csproj" />
+    </ItemGroup>
 </Project>
