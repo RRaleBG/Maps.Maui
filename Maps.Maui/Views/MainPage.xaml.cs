@@ -150,6 +150,14 @@ public partial class MainPage : ContentPage
     {
         try
         {
+            if (_session?.User.Roles?.Contains("Driver", StringComparer.OrdinalIgnoreCase) == true)
+            {
+                var driverDashboard = await _api.GetDriverDashboardAsync();
+                DashboardSummaryLabel.Text = driverDashboard is null
+                    ? "Vozački pregled nije dostupan." : FormatJson(driverDashboard.Value);
+                return;
+            }
+
             var summary = await _api.GetDashboardAsync();
             DashboardSummaryLabel.Text = summary is null ? "Operativni pregled nije dostupan." :
                 $"Aktivne ture: {summary.ActiveTrips} · Vozila: {summary.ActiveVehicles} · Vozači: {summary.ActiveDrivers}\n" +
@@ -331,7 +339,7 @@ public partial class MainPage : ContentPage
             var page = new DriverPortalPage(_api, location =>
             {
                 DestinationEntry.Text = $"{location.Latitude.ToString(CultureInfo.InvariantCulture)}, {location.Longitude.ToString(CultureInfo.InvariantCulture)}";
-                DisplayAlert("Navigacija", "Stanica je postavljena kao odredište. Pokrenite izračunavanje rute.", "U redu");
+                StatusLabel.Text = "Stanica je postavljena kao odredište. Pokrenite izračunavanje rute.";
             });
             await Navigation.PushModalAsync(new NavigationPage(page));
             return;

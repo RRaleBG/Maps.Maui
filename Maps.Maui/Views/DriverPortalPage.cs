@@ -51,7 +51,23 @@ public sealed class DriverPortalPage : ContentPage
             }
 
             if (portal.PendingRoute is { } pending)
+            {
                 AddSection("NOVA RUTA OD DISPEČERA", $"Status: {pending.Status} · Primljena: {pending.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}");
+                var routeActions = new HorizontalStackLayout { Spacing = 8 };
+                routeActions.Children.Add(MakeButton("Prihvati rutu", async () =>
+                {
+                    await _api.AcceptDispatchedRouteAsync(pending.Id);
+                    await LoadAsync();
+                }));
+                routeActions.Children.Add(MakeButton("Odbij rutu", async () =>
+                {
+                    var reason = await DisplayPromptAsync("Odbijanje rute", "Razlog odbijanja:", "Pošalji", "Otkaži", "Razlog", 300);
+                    if (reason is null) return;
+                    await _api.RejectDispatchedRouteAsync(pending.Id, reason);
+                    await LoadAsync();
+                }));
+                _content.Children.Add(routeActions);
+            }
 
             AddSection("STANICE I ISPORUKE", "");
             foreach (var stop in (portal.Stops ?? []).OrderBy(s => s.Sequence))
