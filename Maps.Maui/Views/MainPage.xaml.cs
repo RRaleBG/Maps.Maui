@@ -51,8 +51,8 @@ public partial class MainPage : ContentPage
         };
         _auth = new MobileAuthClient(_endpoints);
         _api = new MobileApiClient(_endpoints, _sessions);
-        _expenses = new ExpenseQueueService(_api);
-        _driverActions = new DriverActionQueueService(_api);
+        _expenses = new ExpenseQueueService(_api, _sessions);
+        _driverActions = new DriverActionQueueService(_api, _sessions);
         _telemetry = new GpsTelemetryService(_gps, _api);
         _telemetry.StatusChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
             TelemetryStatusLabel.Text = _telemetry.StatusText);
