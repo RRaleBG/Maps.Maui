@@ -36,6 +36,9 @@ public partial class MainPage : ContentPage
     private Location? _routeDestination;
     private int _offRouteCount;
     private bool _rerouting;
+    private int _routeProgressIndex;
+    private double _routeProgressMeters;
+    private double _lastMapBearing;
     private bool _routeHazmat;
     private string? _routeAdrClass;
     private string? _routeGoods;
@@ -362,6 +365,8 @@ public partial class MainPage : ContentPage
             _guidanceSteps = route.Maneuvers;
             _speedLimits = route.SpeedLimits;
             _routePoints = route.Points;
+            _routeProgressIndex = 0;
+            _routeProgressMeters = 0;
             _nextGuidanceIndex = 0;
             _lastAnnouncedManeuver = -1;
             _arrivalAnnounced = false;
@@ -612,11 +617,18 @@ public partial class MainPage : ContentPage
             {
                 _lastFollowCameraAt = DateTimeOffset.UtcNow;
                 if (Map.Handler is MapLibreMapHandler handler)
-                    handler.Controller.FlyTo(location.Latitude, location.Longitude, 15, bearing: 0, pitch: 0, durationMs: 800);
+                {
+                    if (location.Speed is >= 1.4 && location.Course is >= 0)
+                        _lastMapBearing = location.Course.Value;
+                    handler.Controller.FlyTo(location.Latitude, location.Longitude, 15,
+                        bearing: _lastMapBearing, pitch: 0, durationMs: 800);
+                }
             }
+            UpdateRouteProgress(location);
             UpdateGuidance(location);
             UpdateSpeedLimit(location);
-            _ = CheckOffRouteAsync(location);
+            if (location.Accuracy is null or <= 40)
+                _ = CheckOffRouteAsync(location);
         });
     }
 
@@ -645,9 +657,12 @@ public partial class MainPage : ContentPage
     {
         if (_routeDestination is null || _routePoints.Count < 2 || _rerouting) return;
 
+        if (location.Accuracy is > 40) return;
+
         var nearest = double.MaxValue;
-        foreach (var point in _routePoints)
+        for (var i = Math.Max(0, _routeProgressIndex - 2); i < _routePoints.Count; i++)
         {
+            var point = _routePoints[i];
             var distance = DistanceMeters(location.Latitude, location.Longitude, point.Latitude, point.Longitude);
             if (distance < nearest) nearest = distance;
         }
@@ -685,17 +700,14 @@ public partial class MainPage : ContentPage
         finally { _rerouting = false; }
     }
 
-    private void UpdateSpeedLimit(Location location)
+    private void UpdateRouteProgress(Location location)
     {
-        if (_speedLimits.Count == 0 || _routePoints.Count < 2)
-        {
-            SpeedLimitLabel.Text = "Ograničenje brzine —";
-            return;
-        }
+        if (_routePoints.Count < 2) return;
 
-        var nearestIndex = 0;
+        var first = Math.Max(0, _routeProgressIndex - 2);
+        var nearestIndex = _routeProgressIndex;
         var nearestDistance = double.MaxValue;
-        for (var i = 0; i < _routePoints.Count; i++)
+        for (var i = first; i < _routePoints.Count; i++)
         {
             var point = _routePoints[i];
             var distance = DistanceMeters(location.Latitude, location.Longitude, point.Latitude, point.Longitude);
@@ -706,12 +718,25 @@ public partial class MainPage : ContentPage
             }
         }
 
-        var progress = 0d;
-        for (var i = 1; i <= nearestIndex; i++)
-            progress += DistanceMeters(_routePoints[i - 1].Latitude, _routePoints[i - 1].Longitude,
+        // Keep progress monotonic: GPS drift must not move the active route segment backwards.
+        _routeProgressIndex = Math.Max(_routeProgressIndex, nearestIndex);
+        _routeProgressMeters = 0;
+        for (var i = 1; i <= _routeProgressIndex; i++)
+            _routeProgressMeters += DistanceMeters(
+                _routePoints[i - 1].Latitude, _routePoints[i - 1].Longitude,
                 _routePoints[i].Latitude, _routePoints[i].Longitude);
+    }
 
-        var limit = _speedLimits.Where(s => s.FromMeters <= progress).OrderBy(s => s.FromMeters).LastOrDefault();
+    private void UpdateSpeedLimit(Location location)
+    {
+        if (_speedLimits.Count == 0 || _routePoints.Count < 2)
+        {
+            SpeedLimitLabel.Text = "Ograničenje brzine —";
+            return;
+        }
+
+        var limit = _speedLimits.Where(s => s.FromMeters <= _routeProgressMeters)
+            .OrderBy(s => s.FromMeters).LastOrDefault();
         if (limit is null)
         {
             SpeedLimitLabel.Text = "Ograničenje brzine —";
