@@ -236,6 +236,12 @@ public partial class MainPage : ContentPage
             _guidanceSteps = route.Maneuvers;
             _nextGuidanceIndex = 0;
             UpdateGuidance(current);
+            if (_guidanceSteps.Count == 0)
+            {
+                GuidanceLabel.Text = "Ruta je izračunata. Detaljna manevarska uputstva nisu dostupna.";
+                GuidanceRoadLabel.Text = string.Empty;
+                GuidanceLaneLabel.Text = string.Empty;
+            }
             StatusLabel.Text = $"{route.Engine} · {route.DistanceMeters / 1000:0.0} km · {route.DurationSeconds / 3600:0.0} h";
             if (!string.IsNullOrWhiteSpace(route.Warning))
                 await DisplayAlert("Ruta", route.Warning, "U redu");
@@ -385,13 +391,26 @@ public partial class MainPage : ContentPage
 
         if (_nextGuidanceIndex >= _guidanceSteps.Count)
         {
-            if (_guidanceSteps.Count > 0) GuidanceLabel.Text = "Stigli ste na odredište";
+            if (_guidanceSteps.Count > 0)
+            {
+                GuidanceLabel.Text = "Stigli ste na odredište";
+                GuidanceRoadLabel.Text = string.Empty;
+                GuidanceLaneLabel.Text = string.Empty;
+            }
             return;
         }
 
         var next = _guidanceSteps[_nextGuidanceIndex];
         var meters = DistanceMeters(location.Latitude, location.Longitude, next.Latitude, next.Longitude);
         GuidanceLabel.Text = $"{next.Instruction} · {(meters >= 1000 ? $"{meters / 1000:0.0} km" : $"{meters:0} m")}";
+        GuidanceRoadLabel.Text = next.RoadName ?? string.Empty;
+        var laneText = string.IsNullOrWhiteSpace(next.Lanes) ? string.Empty :
+            "Trake: " + string.Join(" · ", next.Lanes.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (!string.IsNullOrWhiteSpace(next.Destination))
+            laneText += (laneText.Length > 0 ? " · " : string.Empty) + "Pravac: " + next.Destination;
+        if (next.RoundaboutExit is { } exitNumber)
+            laneText += (laneText.Length > 0 ? " · " : string.Empty) + $"Izlaz {exitNumber}";
+        GuidanceLaneLabel.Text = laneText;
     }
 
     private static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)

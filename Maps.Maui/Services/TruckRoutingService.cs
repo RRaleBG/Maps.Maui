@@ -5,7 +5,9 @@ using Microsoft.Maui.Devices.Sensors;
 
 namespace Maps.Maui.Services;
 
-public sealed record RouteGuidanceStep(string Instruction, double Latitude, double Longitude, double DistanceFromStartMeters);
+public sealed record RouteGuidanceStep(
+    string Instruction, double Latitude, double Longitude, double DistanceFromStartMeters,
+    string? RoadName = null, string? Lanes = null, string? Destination = null, int? RoundaboutExit = null);
 
 public sealed record TruckRouteResult(
     IReadOnlyList<Location> Points, double DistanceMeters, double DurationSeconds, string Engine,
@@ -115,7 +117,11 @@ public sealed class TruckRoutingService(
                     maneuvers.Add(new RouteGuidanceStep(instruction,
                         step.TryGetProperty("latitude", out var lat) ? lat.GetDouble() : 0,
                         step.TryGetProperty("longitude", out var lon) ? lon.GetDouble() : 0,
-                        step.TryGetProperty("distanceFromRouteStartMeters", out var along) ? along.GetDouble() : 0));
+                        step.TryGetProperty("distanceFromRouteStartMeters", out var along) ? along.GetDouble() : 0,
+                        step.TryGetProperty("roadName", out var road) ? road.GetString() : null,
+                        step.TryGetProperty("lanes", out var lanes) ? lanes.GetString() : null,
+                        step.TryGetProperty("destination", out var destinationName) ? destinationName.GetString() : null,
+                        step.TryGetProperty("roundaboutExit", out var exit) && exit.ValueKind == JsonValueKind.Number ? exit.GetInt32() : null));
                 }
             }
             var isTruckSafe = root.TryGetProperty("isTruckSafe", out var safeValue) && safeValue.GetBoolean();
@@ -138,7 +144,9 @@ public sealed class TruckRoutingService(
                 offlineRoute.Points.Select(p => new Location(p.Lat, p.Lon)).ToArray(),
                 offlineRoute.DistanceMeters, offlineRoute.DurationSeconds, "Native offline CH router",
                 "Ruta je izračunata lokalno. Provera aktuelnih zatvaranja i ograničenja servera nije dostupna.",
-                offlineRoute.Maneuvers.Select(m => new RouteGuidanceStep(m.Instruction, m.Latitude, m.Longitude, m.DistanceFromStartMeters)).ToArray());
+                offlineRoute.Maneuvers.Select(m => new RouteGuidanceStep(
+                    m.Instruction, m.Latitude, m.Longitude, m.DistanceFromStartMeters,
+                    m.RoadName, m.Lanes, m.Destination, m.RoundaboutExit)).ToArray());
         }
     }
 }
