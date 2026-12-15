@@ -105,7 +105,10 @@ public partial class MainPage : ContentPage
                 }
             }
 
-            var catalog = await _offlineMaps.GetCatalogAsync();
+            IReadOnlyList<MapPackageCatalogItem> catalog = [];
+            try { catalog = await _offlineMaps.GetCatalogAsync(); }
+            catch (Exception) { }
+
             var defaultMap = catalog.FirstOrDefault(x => x.Id.Contains("europe", StringComparison.OrdinalIgnoreCase) ||
                                                         x.FileName.Contains("europe", StringComparison.OrdinalIgnoreCase))
                              ?? catalog.FirstOrDefault();
