@@ -73,6 +73,9 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> GetDriverProfileAsync(CancellationToken token = default)
         => GetElementAsync("api/driver/profile", token);
 
+    public Task<DriverProfile?> GetDriverProfileDetailsAsync(CancellationToken token = default)
+        => GetAsync<DriverProfile>("api/driver/profile", token);
+
     public Task<EesDriverReport?> GetMyEesAsync(CancellationToken token = default)
         => GetAsync<EesDriverReport>("api/ees/me", token);
 
