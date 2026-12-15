@@ -140,6 +140,51 @@ public sealed class MobileApiClient(MobileServerEndpointService endpoints, Mobil
     public Task<JsonElement?> GetTripsAsync(CancellationToken token = default)
         => GetElementAsync("api/business/trips", token);
 
+    public Task<List<MessageContact>?> GetMessageContactsAsync(CancellationToken token = default)
+        => GetAsync<List<MessageContact>>("api/messages/contacts", token);
+
+    public Task<List<DirectMessage>?> GetDirectConversationAsync(Guid otherUserId, CancellationToken token = default)
+        => GetAsync<List<DirectMessage>>($"api/messages/{otherUserId:D}", token);
+
+    public async Task<DirectMessage?> SendDirectAsync(Guid recipientUserId, string text, CancellationToken token = default)
+    {
+        var result = await PostElementAsync($"api/messages/{recipientUserId:D}", new { text }, token);
+        return result?.Deserialize<DirectMessage>(Options);
+    }
+
+    public Task<JsonElement?> MarkDirectReadAsync(Guid otherUserId, CancellationToken token = default)
+        => PostElementAsync($"api/messages/{otherUserId:D}/read", new { }, token);
+
+    public async Task<DirectMessage?> SendDirectFileAsync(Guid recipientUserId, string fileName,
+        string contentType, byte[] bytes, string? text = null, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var content = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        content.Add(file, "file", fileName);
+        if (!string.IsNullOrWhiteSpace(text)) content.Add(new StringContent(text), "text");
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.PostAsync(endpoints.CreateUri($"api/messages/{recipientUserId:D}/file"), content, token);
+        var body = await response.Content.ReadAsStringAsync(token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(ReadError(body, response.ReasonPhrase), null, response.StatusCode);
+        return JsonSerializer.Deserialize<DirectMessage>(body, Options);
+    }
+
+    public async Task<(byte[] Bytes, string ContentType)> DownloadDirectAttachmentAsync(Guid messageId, CancellationToken token = default)
+    {
+        var session = await GetValidSessionAsync(token);
+        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var response = await client.GetAsync(endpoints.CreateUri($"api/messages/attachments/{messageId:D}?download=true"),
+            HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        var bytes = await response.Content.ReadAsByteArrayAsync(token);
+        return (bytes, response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream");
+    }
+
     public Task<JsonElement?> GetChatAsync(CancellationToken token = default)
         => GetElementAsync("api/chat/me", token);
 

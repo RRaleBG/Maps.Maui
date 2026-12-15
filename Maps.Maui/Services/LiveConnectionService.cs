@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Text.Json;
+using Maps.Maui.Models;
 
 namespace Maps.Maui.Services;
 
@@ -11,6 +12,8 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
     private Guid? _driverId;
     private bool _joinCompany;
     public event EventHandler<string>? NotificationReceived;
+    public event Action<DirectMessage>? DirectMessageReceived;
+    public event Action<DirectMessagesRead>? DirectMessagesRead;
     public HubConnectionState State => _connection?.State ?? HubConnectionState.Disconnected;
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -25,7 +28,25 @@ public sealed class LiveConnectionService(MobileServerEndpointService endpoints,
             .Build();
         _connection.Reconnected += async _ => await JoinGroupsAsync();
 
-        _connection.On<JsonElement>("userMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
+        _connection.On<JsonElement>("userMessage", message =>
+        {
+            try
+            {
+                var direct = message.Deserialize<DirectMessage>();
+                if (direct is not null) DirectMessageReceived?.Invoke(direct);
+            }
+            catch (JsonException) { }
+            NotificationReceived?.Invoke(this, ReadMessage(message));
+        });
+        _connection.On<JsonElement>("userMessagesRead", message =>
+        {
+            try
+            {
+                var read = message.Deserialize<DirectMessagesRead>();
+                if (read is not null) DirectMessagesRead?.Invoke(read);
+            }
+            catch (JsonException) { }
+        });
         _connection.On<JsonElement>("chatMessage", message => NotificationReceived?.Invoke(this, ReadMessage(message)));
         await _connection.StartAsync(cancellationToken);
     }
