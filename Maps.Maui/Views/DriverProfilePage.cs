@@ -89,6 +89,6 @@ public sealed class DriverProfilePage : ContentPage
         if (expiry is null) return $"{name}: datum isteka nije unet";
         var days = expiry.Value.DayNumber - DateOnly.FromDateTime(DateTime.Today).DayNumber;
         var status = days < 0 ? "ISTEKAO" : days <= 30 ? $"ISTIČE ZA {days} DANA" : "VAŽI";
-        return $"{name}: {expiry:dd.MM.yyyy} · {status}";
+        return $"{name}: {expiry.Value:dd.MM.yyyy} · {status}";
     }
 }

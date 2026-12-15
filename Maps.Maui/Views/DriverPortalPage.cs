@@ -125,6 +125,15 @@ public sealed class DriverPortalPage : ContentPage
                 AddSection("FINANSIJE TURE", $"Budžet: {Amount(money.BudgetAmount, money.Currency)} · Potrošeno: {Amount(money.SpentAmount, money.Currency)}\n" +
                     $"Isplaćeno: {Amount(money.PaidOutAmount, money.Currency)} · Na čekanju: {Amount(money.PendingAmount, money.Currency)}");
 
+            try
+            {
+                var messages = await _api.GetDriverMessagesAsync();
+                if (messages is { Count: > 0 })
+                    AddSection("OBAVEŠTENJA I PORUKE", string.Join("\n", messages.Take(8).Select(m =>
+                        $"{m.CreatedAt.ToLocalTime():dd.MM HH:mm} · {m.Severity ?? m.Kind} · {m.Text}")));
+            }
+            catch (Exception) { }
+
             if (!string.IsNullOrWhiteSpace(portal.DispatchPhone))
                 AddSection("DISPEČER", portal.DispatchPhone);
             if (!string.IsNullOrWhiteSpace(portal.Notes))
