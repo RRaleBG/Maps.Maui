@@ -174,19 +174,23 @@ public sealed class PrivateMessagesPage : ContentPage
 
     private async Task LoadConversationAsync()
     {
-        if (_openContact is null) return;
+        var contact = _openContact;
+        if (contact is null) return;
         try
         {
-            _messages = await _api.GetDirectConversationAsync(_openContact.UserId) ?? [];
-            await SaveCacheAsync($"conversation-{_openContact.UserId:N}.json", _messages);
+            var loaded = await _api.GetDirectConversationAsync(contact.UserId) ?? [];
+            if (_openContact?.UserId != contact.UserId) return;
+            _messages = loaded;
+            await SaveCacheAsync($"conversation-{contact.UserId:N}.json", _messages);
             RenderMessages();
-            if (_messages.Any(m => m.SenderUserId == _openContact.UserId && m.ReadAt is null))
-                await _api.MarkDirectReadAsync(_openContact.UserId);
+            if (_messages.Any(m => m.SenderUserId == contact.UserId && m.ReadAt is null))
+                await _api.MarkDirectReadAsync(contact.UserId);
             _status.Text = $"{_messages.Count} poruka · osveženo {DateTime.Now:HH:mm}";
         }
         catch (Exception ex)
         {
-            _messages = await LoadCacheAsync<List<DirectMessage>>($"conversation-{_openContact.UserId:N}.json") ?? _messages;
+            if (_openContact?.UserId != contact.UserId) return;
+            _messages = await LoadCacheAsync<List<DirectMessage>>($"conversation-{contact.UserId:N}.json") ?? _messages;
             RenderMessages();
             _status.Text = _messages.Count > 0 ? "Bez veze · prikazane su sačuvane poruke" : ex.Message;
         }
@@ -257,7 +261,8 @@ public sealed class PrivateMessagesPage : ContentPage
 
     private async Task SendFileAsync()
     {
-        if (_openContact is null) return;
+        var contact = _openContact;
+        if (contact is null) return;
         try
         {
             var file = await FilePicker.Default.PickAsync();
@@ -289,7 +294,7 @@ public sealed class PrivateMessagesPage : ContentPage
                 }
                 await memory.WriteAsync(buffer.AsMemory(0, read));
             }
-            await _api.SendDirectFileAsync(_openContact.UserId, file.FileName, contentType, memory.ToArray(), _composer.Text);
+            await _api.SendDirectFileAsync(contact.UserId, file.FileName, contentType, memory.ToArray(), _composer.Text);
             _composer.Text = string.Empty;
             await LoadConversationAsync();
         }
