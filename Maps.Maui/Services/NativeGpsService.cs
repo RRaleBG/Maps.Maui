@@ -27,6 +27,11 @@ public sealed class NativeGpsService
                 Geolocation.Default.ListeningFailed += OnListeningFailed;
                 IsRunning = await Geolocation.Default.StartListeningForegroundAsync(
                     new GeolocationListeningRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(1)));
+                if (!IsRunning)
+                {
+                    Geolocation.Default.LocationChanged -= OnLocationChanged;
+                    Geolocation.Default.ListeningFailed -= OnListeningFailed;
+                }
 #if ANDROID
                 if (IsRunning)
                 {
@@ -85,6 +90,9 @@ public sealed class NativeGpsService
         IsRunning = false;
         Geolocation.Default.LocationChanged -= OnLocationChanged;
         Geolocation.Default.ListeningFailed -= OnListeningFailed;
+#if ANDROID
+        StopAndroidForegroundService();
+#endif
     }
 
     private void Publish(Location location)

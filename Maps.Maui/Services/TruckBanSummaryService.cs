@@ -46,7 +46,7 @@ public static class TruckBanSummaryService
 
             TimeZoneInfo zone;
             try { zone = TimeZoneInfo.FindSystemTimeZoneById(country.TimeZone); }
-            catch (TimeZoneNotFoundException) { continue; }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) { continue; }
 
             var local = TimeZoneInfo.ConvertTime(now, zone);
             var localDay = local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
